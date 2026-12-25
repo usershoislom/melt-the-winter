@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#cfe9d8}</style><canvas id="c"></canvas>
+<script src="../game/three.global.js"></script><script src="../game/models.js"></script><script src="../game/art.js"></script>
+<script>
+// Contact sheet of figures: preview.html?a,b,c&cols=4&size=300
+const [list, ...rest] = location.search.slice(1).split('&'), opt = Object.fromEntries(rest.map(r => r.split('='))), names = list ? list.split(',') : Object.keys(MODEL_HEAD);
+const cols = +(opt.cols || 4), size = +(opt.size || 300), rows = Math.ceil(names.length / cols), r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setSize(cols * size, rows * size); r.toneMapping = THREE.NeutralToneMapping; r.setScissorTest(true); r.shadowMap.enabled = true;
+names.forEach((n, i) => {
+  const s = new THREE.Scene(); s.background = new THREE.Color('#bfe0c9'); const g = new THREE.Group(); n.split('+').forEach(k => { if (k === 'pip') { g.add(poseFox()); return; } const m = model(k); if (k.startsWith('wear.') || k.startsWith('boot.')) m.position.y = 0; g.add(m); }); g.rotation.y = +(opt.turn ?? -.5); s.add(g); g.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), R = b.getSize(new THREE.Vector3()).length() / 2, cam = new THREE.PerspectiveCamera(28, 1, .1, 200); cam.position.set(c.x, c.y + R * 1.2, c.z + R * (+(opt.far || 4))); cam.lookAt(c);
+  const l = new THREE.DirectionalLight('#fff1dc', 2.6); l.position.set(c.x - R * 2, c.y + R * 3, c.z + R * 2.4); l.target.position.copy(c); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); Object.assign(l.shadow.camera, { left: -R * 1.3, right: R * 1.3, top: R * 1.3, bottom: -R * 1.3, near: .1, far: R * 9 }); l.shadow.normalBias = .02; s.add(l, l.target, new THREE.HemisphereLight('#e6f3ff', '#9fbf9a', 1.6));
+  const y = (rows - 1 - Math.floor(i / cols)) * size, x = i % cols * size; r.setViewport(x, y, size, size); r.setScissor(x, y, size, size); r.render(s, cam);
+});
+document.title = 'ready';
+</script>
