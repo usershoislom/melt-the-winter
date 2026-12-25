@@ -14,7 +14,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Melt the winter</title>
-<meta name="claude:search" content="Playable 3D children's game for ages 6 to 8. A fox called Pip clears four islands of snow, leaves, sand and moon dust, finding treasure, animals and surprises. Every load pays coins after a short math or logic task shown in pictures. Grown-ups get a PIN, profiles, goals, rewards, play time and an honor board. English, Spanish, French, Portuguese and Russian. Also: 3D kids game, snow and leaves, растопи зиму, детская игра, кабинет родителя.">
+<meta name="claude:search" content="Playable 3D children's game for ages 6 to 8. A fox called Pip clears twelve islands of snow, leaves, sand and moon dust, tile by tile, finding treasure, animals and helpers and building a boat. Every load pays coins after a short math or logic task shown in pictures. Grown-ups get a PIN, profiles, goals, rewards, play time and an honor board. English, Spanish, French, Portuguese and Russian. Also: 3D kids game, snow and leaves, растопи зиму, детская игра, кабинет родителя.">
 <link rel="stylesheet" href="font.css">
 <style>
 :root{color-scheme:light;--ink:#14324a;--paper:#fffaf0;--sand:#ffe0a1;--coral:#f4503f;--deep:#b3311f;--sun:#ffc02e;--line:#e6d6b4;--green:#3f9a48;--greendeep:#2a6d33}
@@ -35,12 +35,15 @@ header{position:absolute;inset:0 0 auto;padding:calc(10px + var(--t)) calc(12px 
 .pill{display:inline-flex;align-items:center;gap:7px;background:var(--paper);border-radius:24px;height:48px;padding:0 16px 0 8px;font-weight:700;font-size:23px;box-shadow:0 3px 0 #14324a40;font-variant-numeric:tabular-nums}
 .pill .i{width:32px;height:32px}
 #prog{flex:1;max-width:400px;margin:0 auto;height:48px;background:var(--paper);border-radius:24px;padding:7px 14px 0 8px;box-shadow:0 3px 0 #14324a40;display:grid;grid-template-columns:auto 1fr;gap:0 8px}
-#prog .i{width:30px;height:30px;grid-row:span 2;align-self:center;margin-top:-4px}
-#prog>i{display:block;height:15px;border-radius:8px;background:#a9cbe2;overflow:hidden}
-#prog b{display:block;height:100%;width:0;background:linear-gradient(#6cc65a,#4aa84a);border-radius:8px}
+#sign,.part{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:4px solid var(--c);background:#fff}
+#sign{grid-row:span 2;margin-top:-1px}
+#sign .i,.part .i{width:22px;height:22px}
+#prog>i{position:relative;display:block;height:19px;margin-top:-1px;border-radius:8px;background:#d5e6ee;overflow:hidden}
+#prog b{display:block;height:100%;width:0;background:#4aa84a;border-radius:8px}
+#prog u{position:absolute;inset:0;text-align:center;text-decoration:none;font:700 15px/19px "Balsamiq Sans","Comic Neue",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;text-shadow:0 0 3px #fff,0 0 3px #fff}
 #dots{display:flex;gap:4px;margin-top:5px}
 #dots i{flex:1;height:7px;border-radius:4px;background:#dcd2bb}
-#dots i.on{background:var(--coral)}
+#dots i.on{background:var(--green)}
 #dots i.me{box-shadow:0 0 0 2px var(--ink)}
 #wish{position:absolute;left:calc(12px + var(--l));top:calc(68px + var(--t));display:flex;gap:6px;align-items:center;background:#fffaf0e8;border-radius:20px;padding:4px 12px 4px 6px;pointer-events:none}
 #wish img,#wish .i{width:38px;height:38px}
@@ -168,6 +171,22 @@ img.mini,.mini img{width:46px;height:46px;object-fit:contain}
 .weight{background:#6d8496;color:#fff;border-radius:12px 12px 6px 6px;font-size:30px;line-height:50px;min-width:58px;text-align:center}
 .shake{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.demo{display:block;margin:0 auto;height:66px;max-width:100%;background:#eef6ea;border-radius:18px;padding:6px 12px}
+.demo .point{animation:point 1.4s infinite}
+.demo .out{animation:out 2.8s infinite}
+.demo .in{animation:in 2.8s infinite}
+@keyframes point{50%{transform:translateY(-5px)}}
+@keyframes out{0%,45%{transform:none;opacity:1}80%{transform:translate(130px,4px) scale(.98);opacity:0}100%{opacity:0}}
+@keyframes in{0%,30%{opacity:0}55%,100%{opacity:1}}
+.bin{display:grid;place-items:center;width:96px;height:72px;margin:0 auto;border:4px dashed #b8a67c;border-radius:22px;background:#fff}
+.bin .i{width:46px;height:46px}
+.bin.eat{animation:bump .3s .35s}
+.k-odd .opts button.gone{background:none;border-color:transparent}
+.k-odd .opts img{transition:transform .5s ease-in}
+.k-odd .gone{position:relative;z-index:3}
+.lesson{border-top:10px solid #e8a33a}
+.top img.mini{width:52px;height:52px}
+.run{background:#e4f4dd!important;color:var(--greendeep);font-size:19px;padding:0 12px 0 8px}
 /* shop */
 .purse{display:flex;align-items:center;gap:10px;margin:0 56px 12px 0;flex-wrap:wrap}
 .purse .pill{background:var(--sand);box-shadow:none}
@@ -193,6 +212,9 @@ img.mini,.mini img{width:46px;height:46px;object-fit:contain}
 .pips i.on{background:var(--green)}
 .price{position:relative;overflow:hidden;width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:18px;font-weight:700;font-size:24px;background:var(--green);color:#fff;box-shadow:0 4px 0 var(--greendeep);font-variant-numeric:tabular-nums}
 .price .i{width:28px;height:28px;position:relative}
+.price img.mini{position:relative;width:38px;height:38px;margin:-4px 0}
+.up{display:grid;gap:4px;width:100%;justify-items:center}
+.up .price{min-height:46px;font-size:20px}
 .price span{position:relative}
 .price.poor{background:#e9e2cf;color:#6d5d3e;box-shadow:0 4px 0 #cfc3a2}
 .price.poor:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:#ffdf8c}
@@ -208,7 +230,15 @@ img.mini,.mini img{width:46px;height:46px;object-fit:contain}
 .aims span{display:flex;align-items:center;gap:4px;background:#f1e6cd;border-radius:18px;padding:5px 11px;font-weight:700}
 .aims .on{background:#e4f4dd}
 .three3{display:flex;justify-content:center;gap:2px}
+.cards.isles{grid-template-columns:repeat(3,minmax(0,1fr))}
 .isles .card{padding-top:8px}
+.isles .w0{background:#eaf5ff}.isles .w1{background:#fff0dc}.isles .w2{background:#fff8d8}.isles .w3{background:#efeaff}
+.isles .card>img{max-height:120px}
+.needs{grid-auto-flow:column;gap:4px}.needs .i{width:26px;height:26px}
+.way{display:flex;align-items:center;justify-content:center;gap:6px;background:#eef6ea;border-radius:20px;padding:6px 10px;margin:12px 0 0;font-size:30px}
+.way img{flex:0 1 84px;width:0;aspect-ratio:1;object-fit:contain}.way .i{width:34px;height:34px;flex:0 1 auto}
+.happy.harbour{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:center;gap:14px;padding-top:52px}
+.harbour>img{width:100%;height:auto;max-width:none}.harbour>img:only-child{grid-column:1/3;max-width:300px;margin:0 auto}
 .isles .card>b{position:absolute;left:12px;top:12px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
 .isles .shut>img{filter:grayscale(1) opacity(.5)}
 .stickers{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:14px}
@@ -276,6 +306,17 @@ label{display:block;margin-bottom:6px}
 .sounds div{display:flex;flex-wrap:wrap;gap:6px}
 .sounds button{display:flex;align-items:center;gap:3px;background:var(--sand);font-weight:700;padding:0 11px 0 7px}
 .sounds button .i{width:20px;height:20px}
+.bar{display:inline-block;width:14px;margin:0 3px;border-radius:5px;background:#e2d3b0;vertical-align:bottom}.bar.on{background:var(--green)}
+.chips button .i{width:16px;height:16px;color:var(--green)}
+.islepick{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+.islepick button{position:relative;background:#fff;border:3px solid var(--line);padding:0;font-weight:700}
+.islepick button[aria-pressed=true]{border-color:var(--green);background:#e4f4dd}
+.islepick i{position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;background:var(--coral)}
+@media(max-width:560px){.islepick{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.planrow{display:grid;grid-template-columns:auto 1fr minmax(0,1.6fr);gap:10px;align-items:center;padding:6px 0;border-bottom:2px solid var(--line)}
+.planrow label{margin:0;font-weight:700}
+@media(max-width:560px){.planrow{grid-template-columns:auto 1fr}.planrow select{grid-column:1/3}}
+select{font:inherit;color:inherit;background:#fff;border:3px solid var(--line);border-radius:14px;height:48px;padding:0 8px;width:100%}
 .sounds button[aria-pressed=true]{background:var(--green);color:#fff}
 .kidrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:2px solid var(--line);flex-wrap:wrap}
 .kidrow>div{flex:1 1 150px}.kidrow b{display:block;font-size:20px;overflow-wrap:anywhere}.kidrow span{font-size:15px;color:#4d6273}
@@ -292,7 +333,7 @@ label{display:block;margin-bottom:6px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:430px){.grown .tabs button{grid-template-columns:1fr;justify-items:center;text-align:center;gap:2px;padding:5px 2px}}
 @media(max-height:460px){#side{grid-auto-flow:column}#toast{top:calc(64px + var(--t))}.eq{min-height:92px}.tile{flex-basis:84px}.keys button{min-height:46px}.look img{width:110px;height:110px}.face:not(img){height:120px}.keys{grid-template-columns:repeat(12,minmax(0,1fr))}.cardsgame.n6,.cardsgame.n12{grid-template-columns:repeat(6,1fr);max-width:none}.cardsgame.n8{max-width:none;grid-template-columns:repeat(8,1fr)}.cards.three .card>img:not(.from){height:104px;aspect-ratio:auto}.happy{grid-template-columns:auto 1fr;column-gap:18px}.happy>img{grid-row:1/9;width:150px}.happy>:only-child{grid-column:1/3}.map{width:min(100%,230px)}.pad3{gap:6px}}
-@media(prefers-reduced-motion:reduce){#fade,#toast{transition:none}.bump,#homeBtn,#pack.full,#shopBtn.new,#toast,#fade .i{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#fade,#toast{transition:none}.bump,#homeBtn,#pack.full,#shopBtn.new,#toast,#fade .i,.demo *{animation:none!important}}
 </style>
 </head>
 <body>
@@ -300,7 +341,7 @@ label{display:block;margin-bottom:6px}
   <canvas id="view" tabindex="0"></canvas>
   <header>
     <div class="pill" id="purse"><span id="coins">0</span></div>
-    <div id="prog" role="img"><i><b id="progBar"></b></i><div id="dots"></div></div>
+    <div id="prog" role="img"><span id="sign"></span><i><b id="progBar"></b><u id="progNum"></u></i><div id="dots"></div></div>
   </header>
   <div id="wish" role="img" hidden></div>
   <div id="side"><button class="round" id="menuBtn"></button><button class="round" id="mapBtn"></button><button class="round" id="bookBtn"></button></div>
@@ -330,6 +371,9 @@ label{display:block;margin-bottom:6px}
 <script src="ui.js"></script>
 <script src="quiz.js"></script>
 <script src="family.js"></script>
+<script src="land.js"></script>
+<script src="world.js"></script>
+<script src="life.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
