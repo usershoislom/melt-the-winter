@@ -247,4 +247,27 @@ def finds():
     a = f('diamond'); a.gem('#5fd0f0', (0, .36, 0), (.34, .36, .34), n=8, light='#ffffff', glow=.4)
 
 
-MAKERS = [tools, packs, finds]
+def goods():
+    """What is counted in the tasks, and the pouch Pip starts with."""
+    a = Figure('pack.0', .034, ground=False, reach=.25)
+    a.clay(B('#c98b4a', (0, -.08, -.06), (.36, .3, .2), r=.08), E('#b47838', (0, .02, -.1), (.2, .1, .14)), k=.03, tex=CLOTH).ball(GOLD, (0, -.05, -.225), (.04, .04, .02), tex=METAL).tube('#8a5426', [(-.3, .1, .28), (-.2, .06, 0), (0, .05, -.08), (.2, .06, 0), (.3, .1, .28)], .03, 6, tex=CLOTH)
+    f = lambda n, c=.045, **o: Figure('item.' + n, c, **o)
+    a = f('jar')
+    a.lathe('#59c8ee', (0, 0, 0), [(0, 0), (.3, 0), (.36, .06), (.37, .5), (.33, .6)], n=26, gloss=1, glow=.12).lathe('#e8f7fc', (0, 0, 0), [(.375, .5), (.37, .62), (.27, .74), (.27, .8)], n=26, gloss=1).lathe(RED, (0, .76, 0), [(.3, 0), (.31, 0), (.31, .12), (.29, .15), (0, .15)], n=26, gloss=.7)
+    for i in range(5):
+        a.ball(WHITE, ((i - 2) * .1, .16 + (i * 3 % 5) * .08, .36 - abs(i - 2) * .05), .03, u=8, v=6, glow=.5)
+    a = f('apple')
+    a.clay(E('#ee4035', (-.11, .33, 0), (.27, .32, .3)), E('#ee4035', (.11, .33, 0), (.27, .32, .3)), cut(E('#c93024', (0, .68, 0), (.12, .1, .12), k=.08)), k=.1, tex=PLAIN, gloss=.85).tube(WOODD, [(0, .52, 0), (.02, .68, 0), (.07, .78, 0)], .03, 6, tex=WOOD).slab(LEAFG, (.2, .74, 0), [(-.14, 0), (0, .08), (.16, .02), (0, -.07)], .03, (.4, 0, .3), .01, LEAF)
+    a = f('snowball')
+    a.ball('#f7fbff', (0, .32, 0), .34, u=22, v=14, tex=SNOW)
+    for i in range(7):
+        a.ball(WHITE, (math.sin(i * 2.4) * .28, .3 + math.cos(i * 1.9) * .18, .1 + math.cos(i * 2.4) * .18), .09, u=10, v=7, tex=SNOW)
+    a = f('cake')
+    a.lathe('#d9925a', (0, 0, 0), [(.2, 0), (.27, .3), (.27, .3), (.2, .3)], n=18, tex=CLOTH).clay(E('#ff9fc4', (0, .36, 0), (.32, .16, .32)), E('#ffb6d2', (0, .5, 0), (.22, .13, .22)), E('#ffd0e2', (0, .62, 0), (.11, .1, .11)), k=.03, tex=PLAIN, gloss=.4).ball(RED, (0, .74, 0), .08, gloss=1)
+    for i in range(9):
+        a.ball([SUN, BLUE, WHITE][i % 3], (math.sin(i * 2.4) * .26, .42 + (i % 3) * .05, math.cos(i * 2.4) * .26), .025, u=6, v=5)
+    a = f('kid')   # a photo frame for a child without a photo
+    a.rod('#ffd98a', (0, .4, 0), (.4, .06, .4), FORWARD, n=28, bevel=.02).ball('#f7c59a', (0, .46, .06), (.2, .22, .06)).clay(E('#7a4b2c', (0, .58, .06), (.22, .13, .08)), tex=FUR).eyes(.46, .115, .07, .025).smile(.4, .115, .06, .01, .6).ball(BLUE, (0, .16, .03), (.26, .13, .05))
+
+
+MAKERS = [tools, packs, finds, goods]

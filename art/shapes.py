@@ -233,9 +233,9 @@ class Figure:
             bm.faces.new(g[0]); bm.faces.new(g[-1])
         return s._solid(bm, color, pos, rot, 0, tex, gloss, glow, False)
 
-    def lathe(s, color, pos, profile, rot=(0, 0, 0), n=28, tex=PLAIN, gloss=None, glow=0, arc=1):
+    def lathe(s, color, pos, profile, rot=(0, 0, 0), n=28, tex=PLAIN, gloss=None, glow=0, steps=4):
         """Turned on a wheel: profile is [(radius, height), ...] from bottom to top. Repeat a point for a sharp edge."""
-        prof = catmull(profile)
+        prof = catmull(profile, steps)
         bm = bmesh.new()
         rows = [[bm.verts.new((max(r, 1e-4) * math.cos(i * math.tau / n), y, max(r, 1e-4) * math.sin(i * math.tau / n))) for i in range(n)] for r, y in prof]
         for a, b in zip(rows, rows[1:]):

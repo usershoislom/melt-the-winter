@@ -9,7 +9,7 @@ G1, G2, G3 = '#c2c2c2', '#b0b0b0', '#d2d2d2'   # takes the colour of the copy
 STARS = ['#ffe27a', '#ff9fd0', '#8ff0e0', '#b79cff']
 
 
-def skirt(r0, r1, y0, y1, teeth, rng):
+def skirt(r0, r1, y0, y1):
     """One storey of a fir tree: a wavy bell. Returns (radius, height) pairs for a lathe."""
     return [(r1 * .6, y0 + .06), (r0 * .97, y0 - .04), (r0, y0 + .02), (r0, y0 + .02), (r0 * .74, y0 + (y1 - y0) * .32), (r0 * .42, y0 + (y1 - y0) * .66), (r1 * .15, y1)]
 
@@ -31,8 +31,8 @@ def trees():
     p, caps = Figure('pine', .06, ao=.7), Figure('pine.cap', .06, ground=False, ao=.25)
     p.lathe(WOODD, (0, 0, 0), [(.3, 0), (.2, .12), (.16, .5), (.15, .8)], n=9, tex=WOOD)
     for i, (r, y0, y1, c) in enumerate([(1.08, .55, 1.65, '#2a7050'), (.9, 1.12, 2.15, '#33805a'), (.68, 1.72, 2.62, '#3d9068'), (.42, 2.28, 3.1, '#4aa076')]):
-        p.lathe(c, (0, 0, 0), skirt(r, r * .3, y0, y1, 9, None), n=22, tex=LEAF); ruffle(p, 11 - i, .2, i)
-        caps.lathe('#fbfdff', (0, .055, 0), [(r * .5, y0 + .12), (r * .84, y0 + .1), (r * .86, y0 + .16), (r * .6, y0 + (y1 - y0) * .45), (r * .34, y0 + (y1 - y0) * .75), (.02, y1 + .05)], n=18, tex=SNOW); ruffle(caps, 11 - i, .16, i)
+        p.lathe(c, (0, 0, 0), skirt(r, r * .3, y0, y1), n=22, tex=LEAF, steps=2); ruffle(p, 11 - i, .2, i)
+        caps.lathe('#fbfdff', (0, .055, 0), [(r * .5, y0 + .12), (r * .84, y0 + .1), (r * .86, y0 + .16), (r * .6, y0 + (y1 - y0) * .45), (r * .34, y0 + (y1 - y0) * .75), (.02, y1 + .05)], n=20, tex=SNOW, steps=2); ruffle(caps, 11 - i, .16, i)
     for i in range(5):
         p.ball('#8a5a34', (math.sin(i * 2.4) * (.8 - i * .1), .72 + i * .42, math.cos(i * 2.4) * (.8 - i * .1)), (.06, .1, .06), u=7, v=5, tex=WOOD)
     rng = random.Random(4)
@@ -157,10 +157,10 @@ def small():
     """Hundreds of copies stand on an island, so they have few faces. The colour comes from the copy where it is grey."""
     o = dict(ao=.35, reach=.2)
     a = Figure('flower', **o)
-    a.tube('#4d9b45', [(0, 0, 0), (.02, .2, 0), (0, .38, 0)], .018, 4, tex=LEAF).slab('#5cb04f', (.07, .14, 0), [(-.07, -.03), (0, -.05), (.1, 0), (0, .05), (-.07, .03)], .012, (1.3, 0, .5), 0, LEAF, split=0).slab('#5cb04f', (-.06, .1, .02), [(-.09, 0), (0, -.045), (.07, -.02), (.07, .02), (0, .045)], .012, (1.3, 0, -.5), 0, LEAF, split=0)
+    a.tube('#4d9b45', [(0, 0, 0), (0, .38, 0)], .018, 4, tex=LEAF).slab('#5cb04f', (.07, .14, 0), [(-.07, -.03), (0, -.05), (.1, 0), (0, .05), (-.07, .03)], .012, (1.3, 0, .5), 0, LEAF, split=0).slab('#5cb04f', (-.06, .1, .02), [(-.09, 0), (0, -.045), (.07, -.02), (.07, .02), (0, .045)], .012, (1.3, 0, -.5), 0, LEAF, split=0)
     for i in range(6):
-        q = i * math.tau / 6; a.ball(G3 if i % 2 else G1, (math.sin(q) * .095, .4, math.cos(q) * .095), (.062, .022, .075), (-.35 * math.cos(q), q, .35 * math.sin(q)), 7, 4)
-    a.ball(SUN, (0, .42, 0), (.055, .04, .055), u=7, v=4, tex=CLOTH)
+        q = i * math.tau / 6; a.ball(G3 if i % 2 else G1, (math.sin(q) * .095, .4, math.cos(q) * .095), (.062, .022, .075), (-.35 * math.cos(q), q, .35 * math.sin(q)), 6, 3)
+    a.ball(SUN, (0, .42, 0), (.055, .04, .055), u=6, v=3, tex=CLOTH)
     b = Figure('tulip', **o)
     b.tube('#4d9b45', [(0, 0, 0), (0, .3, 0)], .02, 4, tex=LEAF).lathe(G1, (0, .28, 0), [(.02, 0), (.09, .05), (.1, .13), (.075, .2)], n=8, gloss=.3).lathe(G3, (0, .3, 0), [(.075, .15), (.03, .1)], n=8)
     for s in (-1, 1):
