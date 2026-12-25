@@ -69,7 +69,7 @@ function drawMates(dt) {
 
 // When the island is clear, a grown-up fox comes out of the tent. Standing by the fox brings one task after another.
 let elder = null;
-function callElder(now) { if (elder) return; const f = makeFox(); f.scale.setScalar(1.5); f.extra.add(model('elder.vest')); f.top.add(model('elder.specs'), model('elder.cap')); world.add(f); elder = { f, t: now ? 9 : 0, a: .6, hop: 0 }; }
+function callElder(now) { if (elder) return; const f = makeFox(); f.scale.setScalar(1.5); dress(f, Object.fromEntries(W.elder.map(k => [WEAR[k][0], k])), 0); f.extra.add(model('elder.vest')); if (!W.elder.includes('glasses')) f.top.add(model('elder.specs')); if (!W.elder.some(k => WEAR[k][0] === 'head')) f.top.add(model('elder.cap')); world.add(f); elder = { f, t: now ? 9 : 0, a: .6, hop: 0 }; }
 const ELDER = [CAMP.x - 2.1, CAMP.z + 2.1];
 function drawElder(dt) {
   if (!elder) return; elder.t += dt; const { f } = elder, t = smooth(elder.t / 2.4), x = mix(CAMP.x - 2.9, ELDER[0], t), z = mix(CAMP.z - .3, ELDER[1], t), going = elder.t < 2.4, ph = clock * 8, look = Math.atan2(hero.x - x, hero.z - z); if (elder.hop > 0) elder.hop = Math.max(0, elder.hop - dt * 1.6);

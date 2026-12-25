@@ -8,6 +8,15 @@ The first choice for most moments and all voices are made by `art/voices.py`: so
 | melt 2 | made by art/voices.py | | | 0.3 s |
 | melt 3 | made by art/voices.py | | | 0.2 s |
 | melt 4 | made by art/voices.py | | | 0.5 s |
+| leaves 1 | made by art/voices.py | | | 0.3 s |
+| leaves 2 | made by art/voices.py | | | 0.3 s |
+| leaves 3 | made by art/voices.py | | | 0.2 s |
+| sand 1 | made by art/voices.py | | | 0.3 s |
+| sand 2 | made by art/voices.py | | | 0.4 s |
+| sand 3 | made by art/voices.py | | | 0.2 s |
+| dust 1 | made by art/voices.py | | | 0.7 s |
+| dust 2 | made by art/voices.py | | | 0.6 s |
+| dust 3 | made by art/voices.py | | | 0.7 s |
 | button 1 | made by art/voices.py | | | 0.2 s |
 | coin 1 | made by art/voices.py | | | 0.5 s |
 | right 1 | made by art/voices.py | | | 0.9 s |

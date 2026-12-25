@@ -1,33 +1,34 @@
 // Four worlds with three islands each. A world gives the look, the tools and the animals; an island has its own size, shape, colours,
 // one building, two animals and its own parts. Everything on an island is laid out by its seed, so a save needs only numbers.
 // Buildings: house pays more, mill makes the tool stronger, light clears a ring around itself.
+// sound: what is heard when a block goes. elder: what the grown-up fox wears besides the vest.
 // low, high: colours of what lies on top. melts: how each tool eats into it. wet: 1 when the ground is wet right after.
 const WORLDS = [{
   pets: ['bunny', 'penguin', 'chick', 'bear', 'pig', 'seal'],
   looks: { house: 'house', mill: 'mill', light: 'light', gem: 'gem.0', guest: 'guest.0', heap: 'heap.0' },
   make: { house: () => build('house'), mill: () => build('mill'), light: () => build('light', beam), cover: makeIce, stand: () => { const g = group(model('pine')); g.cap = model('pine.cap'); g.add(g.cap); return g; }, tree: k => model('tree', k % 3 ? '#5fc04f' : '#ffb1c0'), rock: () => model('rock') },
-  rough: .62, deep: 1.05, hard: 1, spark: ['#5cc8ee', '#e9f8ff'], fill: '#38b6e0',
+  rough: .62, deep: 1.05, hard: 1, spark: ['#5cc8ee', '#e9f8ff'], fill: '#38b6e0', sound: 'melt', steam: '#ffffff', elder: [],
   melts: ['drip', 'flame', 'gust', 'waves', 'glow'], wet: 1, noise: 0,
   beds: [['flower', '#ff7f92', 260], ['flower', '#ffffff', 260], ['tulip', '#ffc531', 220], ['grass', '#66bd45', 1300]], floe: ['#f3faff', '#f3faff'], air: ['flake', '#ffffff', 1.3], axis: 'z', end: makeSunrise, seaside: '#ffdf9c'
 }, {
   pets: ['hedgehog', 'frog', 'owl', 'turtle', 'squirrel', 'raccoon'],
   looks: { house: 'barn', mill: 'carousel', light: 'balloon', gem: 'gem.1', guest: 'guest.1', heap: 'heap.1' },
   make: { house: () => build('barn'), mill: () => build('carousel'), light: () => build('balloon'), cover: () => model('cover.1'), stand: k => k % 3 ? model('birch') : model('pine'), tree: k => model('tree', LEAF[[0, 3, 1, 5][k % 4]]), rock: () => model('rock') },
-  rough: .9, deep: 1.25, hard: 1.1, spark: LEAF, fill: '#f08326',
+  rough: .9, deep: 1.25, hard: 1.1, spark: LEAF, fill: '#f08326', sound: 'leaves', steam: '#ffe3c0', elder: ['scarf', 'hat'],
   melts: ['comb', 'flame', 'gust', 'gust', 'swirl'], wet: 0, noise: 1,
   beds: [['mushroom', '', 200], ['gourd', '', 150], ['flower', '#b58cf0', 280], ['grass', '#a5bf47', 1200]], litter: true, air: ['leaf', '', .9], axis: 'y', end: makeRainbow, seaside: '#ffdf9c', mover: { y: 2.6, r: 11, dr: 6, v: .3 }
 }, {
   pets: ['crab', 'camel', 'parrot', 'elephant', 'monkey', 'lion'],
   looks: { house: 'pyramid', mill: 'fountain', light: 'digger', gem: 'gem.2', guest: 'guest.2', heap: 'heap.2' },
   make: { house: () => build('pyramid'), mill: () => build('fountain'), light: () => build('digger'), cover: () => model('cover.2'), stand: k => k % 4 ? model('palm') : model('cactus'), tree: k => model('tree', ['#58c257', '#ff9fb8', '#3fae6a'][k % 3]), rock: () => model('rock') },
-  rough: .95, deep: 1.35, hard: 1.2, spark: ['#ffe2a0', '#f0bd62', '#fff1c9'], fill: '#f3b64a',
+  rough: .95, deep: 1.35, hard: 1.2, spark: ['#ffe2a0', '#f0bd62', '#fff1c9'], fill: '#f3b64a', sound: 'sand', steam: '#fff0cc', elder: ['glasses', 'hat'],
   melts: ['drip', 'scoop', 'scoop', 'gust', 'swirl'], wet: 0, noise: 2,
   beds: [['flower', '#ff6f91', 280], ['shell', '', 190], ['starfish', '', 100], ['grass', '#55b548', 1300]], air: ['flake', '#ffe2a0', .7], axis: 'y', end: makeBalloons, seaside: '#fff0c4', mover: { y: 0, r: 10, dr: 5, v: .28, face: true }
 }, {
   pets: ['zig', 'bop', 'zag', 'robot', 'starcat', 'puff'],
   looks: { house: 'rocket', mill: 'dish', light: 'ufo', gem: 'gem.3', guest: 'guest.3', heap: 'heap.3' },
   make: { house: () => build('rocket'), mill: () => build('dish'), light: () => build('ufo', g => { const d = glassy(new THREE.SphereGeometry(.7, 28, 16, 0, 6.3, 0, 1.6), '#8fe6ff', .3); d.scale.y = 1.15; d.position.y = .97; g.fly.add(d); }), cover: makeBubble, stand: k => model('crystals', ['#7fdcff', '#ff8fdc', '#ab95ff'][k % 3]), tree: k => model('glowshroom', [STAR[1], '#6fe6d2', '#a98cff', '#ffd650'][k % 4]), rock: () => model('moonrock') },
-  rough: .9, deep: 1.4, hard: 1.3, spark: ['#ddd6f6', '#b7a4ff', '#ffe27a'], fill: '#9c86ee',
+  rough: .9, deep: 1.4, hard: 1.3, spark: ['#ddd6f6', '#b7a4ff', '#ffe27a'], fill: '#9c86ee', sound: 'dust', steam: '#e2d8ff', elder: ['helmet'],
   melts: ['flame', 'gust', 'gust', 'waves', 'swirl'], wet: 0, noise: 3,
   beds: [['moonbell', '#ff9fe0', 280], ['moonbell', '#ffe27a', 230], ['moonbell', '#8fe6ff', 230], ['grass', '#35b9a8', 1300]], floe: ['#8478b8', '#a297d2'], air: ['flake', '#ffe9a8', .5], axis: 'y', end: makeEarth, seaside: '#a99ad8', mover: { y: 2.4, r: 11, dr: 6, v: .36, spin: true }
 }];
@@ -37,8 +38,8 @@ const PLACES = [
   { r: 31, n: 6, build: 'mill', sky: ['#d9cdea', '#ffc9b0'], sea: ['#b3b7dc', '#3fa9d6'], warm: ['#ffe6f0', '#ffe3bd'], grass: ['#8ccf55', '#7cc04a', '#a2da66'], low: '#b9aef0', high: '#fff6fb' },
   { r: 35, n: 7, build: 'light', pond: 1, sky: ['#a9c6e8', '#8fe0e6'], sea: ['#8fb4d8', '#19a6b8'], warm: ['#dfeaff', '#fff3d6'], grass: ['#5fc36a', '#52b45f', '#7ad380'], low: '#7fd0e6', high: '#f4ffff' },
   { r: 33, n: 6, build: 'mill', pond: 1, sky: ['#e3cba6', '#93d6f5'], sea: ['#9dbcae', '#2aa5c8'], warm: ['#ffe3bd', '#fff0cf'], grass: ['#a9c24d', '#9bb846', '#bfcd58'] },
-  { r: 37, n: 7, build: 'house', sky: ['#e8c2a2', '#ffd59a'], sea: ['#a9b49a', '#3c9fb4'], warm: ['#ffd9b0', '#ffe6b0'], grass: ['#c2b34a', '#b4a443', '#d2c35c'] },
-  { r: 40, n: 8, build: 'light', pond: 1, sky: ['#cfd3c0', '#a5dcec'], sea: ['#8fb0a8', '#1f98b8'], warm: ['#fff0d0', '#fff3d6'], grass: ['#8fbf55', '#81b14c', '#a4cd66'] },
+  { r: 37, n: 7, build: 'house', sky: ['#e8c2a2', '#ffd59a'], sea: ['#a9b49a', '#3c9fb4'], warm: ['#ffd9b0', '#ffe6b0'], grass: ['#c2b34a', '#b4a443', '#d2c35c'], high: '#ffcf3a', tint: .62 },
+  { r: 40, n: 8, build: 'light', pond: 1, sky: ['#cfd3c0', '#a5dcec'], sea: ['#8fb0a8', '#1f98b8'], warm: ['#fff0d0', '#fff3d6'], grass: ['#8fbf55', '#81b14c', '#a4cd66'], high: '#ea4c74', tint: .6 },
   { r: 37, n: 7, build: 'house', sky: ['#f3d7a4', '#7fdcf5'], sea: ['#c9b58a', '#17bfc9'], warm: ['#ffe9b8', '#fff0cf'], grass: ['#5fbf4c', '#54b146', '#7fd05c'], low: '#e0a34f', high: '#ffe2a0' },
   { r: 41, n: 8, build: 'light', pond: 1, sky: ['#f6c8a0', '#ffd9a8'], sea: ['#d0a080', '#2bb0c0'], warm: ['#ffd9b0', '#ffe8c0'], grass: ['#7cc04a', '#6fb243', '#96d05e'], low: '#d98a5a', high: '#ffd2ac' },
   { r: 43, n: 9, build: 'mill', sky: ['#f0e2b8', '#8fe6e0'], sea: ['#c2c29a', '#12b3b0'], warm: ['#fff2c8', '#fff4d8'], grass: ['#4fb865', '#45aa5b', '#6cca7e'], low: '#d9b45a', high: '#fff0bc' },

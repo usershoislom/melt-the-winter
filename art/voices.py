@@ -139,6 +139,10 @@ VOICE = {
 # The first choice is the quietest and roundest one.
 SOFT = {
     'melt': [lambda: pluck(392, .26, .1, 1.35), lambda: pluck(440, .3, .3), lambda: puff(.18), lambda: pluck(523, .5, .12)],
+    # Leaves rustle, sand runs, star dust rings: the other worlds have their own small sound.
+    'leaves': [lambda: row((0, .7, puff(.09, (1500, 2100, 1300), 4)), (.07, 1, puff(.12, (1900, 1200), 5)), (.17, .5, puff(.1, (1600, 1000), 6))), lambda: row((0, .8, puff(.14, (1200, 1700, 900), 9)), (.12, .6, puff(.12, (1500, 1000), 10))), lambda: pluck(349, .22, .06, 1.4)],
+    'sand': [lambda: puff(.34, (900, 1300, 600), 11), lambda: row((0, .8, puff(.16, (700, 1000), 12)), (.13, .7, puff(.2, (1000, 600), 13))), lambda: pluck(294, .24, .08, 1.3)],
+    'dust': [lambda: echo(row((0, .7, pluck(659, .4, .12)), (.06, .5, pluck(988, .4, .1))), .1, .3), lambda: echo(pluck(587, .45, .14), .1, .35), lambda: echo(row((0, .6, pluck(784, .4, .1)), (.07, .6, pluck(587, .4, .12))), .1, .3)],
     'button': [lambda: pluck(440, .16, .12, 1.2)],
     'coin': [lambda: row((0, .8, pluck(784, .3, .1)), (.07, 1, pluck(1047, .42, .1)))],
     'right': [lambda: echo(row(*[(i * .1, .9, pluck(f, .5, .14)) for i, f in enumerate((523, 659, 784))]))],

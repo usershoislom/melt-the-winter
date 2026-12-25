@@ -23,7 +23,7 @@ function melt(x, z, r, rate, dt, how, a = 0) {
     sum += cut(n, Math.min(D[n], rate * dt * (bite ? bite(q, i, j, dx * sa + dz * ca, dx * ca - dz * sa, Math.sqrt(1 - q)) : Math.sqrt(q)))); if (!D[n]) bare++;
   }
   // One quiet pop now and then, never a stream of them.
-  if (bare && how && clock - lastPop > .55) { lastPop = clock; SOUND.play('melt', { gain: .3, rate: .9 + Math.random() * .3 }); }
+  if (bare && how && clock - lastPop > .55) { lastPop = clock; SOUND.play(W.sound, { gain: .3, rate: .9 + Math.random() * .3 }); }
   return sum * AREA;
 }
 // Small mounds that are left over go by themselves.
@@ -174,7 +174,7 @@ function draw(dt) {
   // A tool that rests is dim.
   const awake = full() && !S.won ? .35 : 1; fox.hand.children.forEach(m => { if (m === marsh) return; m.visible = !rest; if (m.flick) m.scale.set(m.flick * awake * (1 + meltGlow * .15), m.flick * awake * (1 + Math.sin(clock * 17) * .1 + meltGlow * .45), m.flick * awake * (1 + meltGlow * .15)); if (m.twirl) m.rotation.y = clock * 9 * awake; }); fox.hand.rotation.y = !W.w ? 0 : Math.sin(clock * 11) * .5 * meltGlow;
   // The fire grows with every load of this island, and flares up under a new one.
-  if (steam > 0) { steam = Math.max(0, steam - dt); if (Math.random() < dt * 9) { const k = KETTLE(); puff('#ffffff', .4, k.x + (Math.random() - .5) * .3, k.y, k.z, 0, 1.6, 0, 1.4); } } const blaze = .34 * (1 + Math.min(.45, S.work * .03) + Math.min(1, steam) * .35);
+  if (steam > 0) { steam = Math.max(0, steam - dt); if (Math.random() < dt * 9) { const k = KETTLE(); puff(W.steam, .4, k.x + (Math.random() - .5) * .3, k.y, k.z, 0, 1.6, 0, 1.4); } } const blaze = .34 * (1 + Math.min(.45, S.work * .03) + Math.min(1, steam) * .35);
   camp0.fire.scale.set(blaze * 1.1, blaze * .8 * (1 + Math.sin(clock * 13) * .12), blaze); camp0.fire.rotation.y = clock * .7; camp0.soup.position.y = 1.2 + (steam > 0 ? Math.sin(clock * 20) * .015 : 0);
   for (const t of pines) if (t.cap) { const d = depth(t.position.x + .9, t.position.z + .9) + depth(t.position.x - .9, t.position.z + .9); if (!d && t.cap.visible) { t.cap.scale.multiplyScalar(1 - dt * 1.8); if (t.cap.scale.x < .72) t.cap.visible = false; } }
   for (const t of plants) t.visible = t.grow > 0;
