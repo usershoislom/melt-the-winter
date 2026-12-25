@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 GAME, SHELL = ROOT / 'game', ROOT / 'shell'
 WEB, ANDROID, IOS = ROOT / 'web', ROOT / 'android/app/src/main/assets/game', ROOT / 'ios/Melt/game'
-SKIP = {'README.md'}
+SKIP = {'README.md', 'SOUNDS.md'}
 
 WEB_HEAD = '''<meta name="theme-color" content="#b9d3e6">
 <meta name="mobile-web-app-capable" content="yes">

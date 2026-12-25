@@ -280,7 +280,8 @@ label{display:block;margin-bottom:6px}
 #fade.on{opacity:1}
 #fade .i{width:110px;height:110px;animation:spin 3s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(max-height:460px){#side{grid-auto-flow:column}#toast{top:calc(64px + var(--t))}.eq{min-height:92px}.tile{flex-basis:84px}.keys button{min-height:46px}.look img{width:110px;height:110px}.face:not(img){height:120px}.keys{grid-template-columns:repeat(12,minmax(0,1fr))}}
+@media(max-width:430px){.grown .tabs button{grid-template-columns:1fr;justify-items:center;text-align:center;gap:2px;padding:5px 2px}}
+@media(max-height:460px){#side{grid-auto-flow:column}#toast{top:calc(64px + var(--t))}.eq{min-height:92px}.tile{flex-basis:84px}.keys button{min-height:46px}.look img{width:110px;height:110px}.face:not(img){height:120px}.keys{grid-template-columns:repeat(12,minmax(0,1fr))}.cardsgame.n6,.cardsgame.n12{grid-template-columns:repeat(6,1fr);max-width:none}.cardsgame.n8{max-width:none;grid-template-columns:repeat(8,1fr)}.cards.three .card>img:not(.from){height:104px;aspect-ratio:auto}.happy{grid-template-columns:auto 1fr;column-gap:18px}.happy>img{grid-row:1/9;width:150px}.happy>:only-child{grid-column:1/3}.map{width:min(100%,230px)}.pad3{gap:6px}}
 @media(prefers-reduced-motion:reduce){#fade,#toast{transition:none}.bump,#homeBtn,#pack.full,#shopBtn.new,#toast,#fade .i{animation:none!important}}
 </style>
 </head>

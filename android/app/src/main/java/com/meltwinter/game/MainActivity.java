@@ -1,11 +1,12 @@
 package com.meltwinter.game;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.speech.tts.TextToSpeech;
 import android.util.AtomicFile;
 import android.util.Log;
 import android.view.View;
@@ -14,6 +15,7 @@ import android.view.WindowInsetsController;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -32,9 +34,11 @@ import java.util.Locale;
 /** Shows the game from the app's own files, full screen. The page address never changes, so progress stays. */
 public class MainActivity extends Activity {
     private static final String HOME = "https://" + WebViewAssetLoader.DEFAULT_DOMAIN + "/assets/game/index.html";
+    private static final int PHOTO = 1;
     private FrameLayout frame;
     private WebView web;
     private Phone phone;
+    private ValueCallback<Uri[]> photo;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -70,9 +74,25 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.e("Melt", m.message() + " @" + m.sourceId() + ":" + m.lineNumber()); return true; }
+            // A parent picks a photo for the board of honour. The page shrinks it and keeps it on this phone.
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
+                if (photo != null) photo.onReceiveValue(null);
+                photo = done;
+                try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PHOTO); }
+                catch (ActivityNotFoundException e) { photo = null; return false; }
+                return true;
+            }
         });
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
         web.loadUrl(HOME);
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != PHOTO || photo == null) return;
+        Uri one = result == RESULT_OK && data != null ? data.getData() : null;
+        photo.onReceiveValue(one == null ? null : new Uri[]{one});
+        photo = null;
     }
 
     /** Tells the page how much the camera cut-out covers, and lifts it above the keyboard. */
@@ -106,17 +126,14 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { back(); }
     @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) fullScreen(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
-    @Override protected void onPause() { if (web != null) web.onPause(); phone.hush(); super.onPause(); }
+    @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); }
-    @Override protected void onDestroy() { if (web != null) { frame.removeView(web); web.destroy(); web = null; } phone.close(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (web != null) { frame.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
 
-    /** What the page may ask of the phone: keep a copy of the progress and read a task aloud. */
+    /** What the page may ask of the phone: keep a copy of the progress. */
     private class Phone {
         private final AtomicFile file = new AtomicFile(new File(getFilesDir(), "progress.json"));
         volatile String insets = "0,0,0,0";
-        private TextToSpeech voice;
-        private boolean ready;
-        private Runnable waiting;
 
         @JavascriptInterface public String insets() { return insets; }
 
@@ -129,19 +146,5 @@ public class MainActivity extends Activity {
             try { out = file.startWrite(); out.write(text.getBytes(StandardCharsets.UTF_8)); file.finishWrite(out); }
             catch (IOException e) { if (out != null) file.failWrite(out); Log.e("Melt", "progress copy", e); }
         }
-
-        @JavascriptInterface public void speak(String text, String lang, float rate) {
-            runOnUiThread(() -> {
-                // Without a voice for this language it stays silent: a wrong one would garble the words.
-                Runnable say = () -> { if (voice.setLanguage(Locale.forLanguageTag(lang)) < TextToSpeech.LANG_AVAILABLE) { Log.w("Melt", "no voice for " + lang); return; } voice.setSpeechRate(rate); voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "task"); };
-                if (ready) { say.run(); return; }
-                waiting = say;
-                if (voice == null) voice = new TextToSpeech(MainActivity.this, code -> runOnUiThread(() -> { ready = code == TextToSpeech.SUCCESS && voice != null; if (ready && waiting != null) waiting.run(); waiting = null; }));
-            });
-        }
-
-        @JavascriptInterface public void hush() { runOnUiThread(() -> { waiting = null; if (ready) voice.stop(); }); }
-
-        void close() { if (voice != null) { voice.shutdown(); voice = null; ready = false; } }
     }
 }

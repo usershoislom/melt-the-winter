@@ -14,6 +14,7 @@
   <key>LSRequiresIPhoneOS</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.educational-games</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>NSCameraUsageDescription</key><string>To take a photo of your child for the board of honor. It stays on this device.</string>
   <key>UILaunchScreen</key><dict><key>UIColorName</key><string>Snow</string></dict>
   <key>UIStatusBarHidden</key><true/>
   <key>UIRequiresFullScreen</key><false/>

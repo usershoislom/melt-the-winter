@@ -50,6 +50,15 @@ const MODELS = (() => {
     g.keep = true; return made[key] = g;
   };
 })();
+// The same figure with fewer triangles, for when it is far away: corners that lie close together become one.
+const COARSE = new Map();
+function coarse(g) {
+  if (COARSE.has(g)) return COARSE.get(g);
+  g.computeBoundingBox(); const p = g.attributes.position.array, n = g.attributes.normal.array, box = g.boundingBox, size = box.getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / 17, home = new Map(), to = new Uint32Array(p.length / 3), out = [];
+  for (let i = 0; i < to.length; i++) { const a = i * 3, key = `${Math.floor((p[a] - box.min.x) / cell)},${Math.floor((p[a + 1] - box.min.y) / cell)},${Math.floor((p[a + 2] - box.min.z) / cell)},${n[a] > 0},${n[a + 1] > 0},${n[a + 2] > 0}`; if (!home.has(key)) home.set(key, i); to[i] = home.get(key); }
+  for (let i = 0, ix = g.index.array; i < ix.length; i += 3) { const a = to[ix[i]], b = to[ix[i + 1]], c = to[ix[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  const l = new THREE.BufferGeometry(); for (const k in g.attributes) l.setAttribute(k, g.attributes[k]); l.setIndex(out); l.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); l.keep = true; l.cell = cell; COARSE.set(g, l); return l;
+}
 function model(name, tint) { const m = new THREE.Mesh(MODELS(name, tint), MAT); m.castShadow = m.receiveShadow = true; return m; }
 
 // Pip, put together from his parts.

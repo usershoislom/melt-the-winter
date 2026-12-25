@@ -119,7 +119,7 @@ else diffuseColor.rgb*=.94+.1*h1+(h2-.5)*.1*mid+(h3-.5)*.14*fine;`, {
 snow.tiles.forEach(t => { t.castShadow = true; });
 // A bare tile needs no snow, and a fully covered one needs no ground.
 let tileCheck = 0;
-function hideBare() { const t = snow.tiles[tileCheck = (tileCheck + 1) % snow.tiles.length]; let any = false, bare = false; for (let j = t.q * TILE; j <= (t.q + 1) * TILE && !(any && bare); j++) for (let i = t.p * TILE; i <= (t.p + 1) * TILE; i++) if (D[at(i, j)]) any = true; else bare = true; t.visible = any; land.tiles[tileCheck].visible = bare; }
+function hideBare() { const t = snow.tiles[tileCheck = (tileCheck + 1) % snow.tiles.length]; let any = false, bare = false; for (let j = Math.max(0, t.q * TILE - 3); j <= Math.min(N, (t.q + 1) * TILE + 3) && !(any && bare); j++) for (let i = Math.max(0, t.p * TILE - 3); i <= Math.min(N, (t.p + 1) * TILE + 3); i++) if (D[at(i, j)]) any = true; else bare = true; t.visible = any; land.tiles[tileCheck].visible = bare; }
 const TINT = new Color();
 function shape(mesh, height, paint, i0 = 0, i1 = N, j0 = 0, j1 = N) {
   const { position: p, normal: n, color: c } = mesh.attrs, col = TINT, from = at(i0, j0) * 3, size = (at(i1, j1) + 1) * 3 - from;
@@ -261,7 +261,7 @@ function moveBits(dt) {
     mat4.compose(b.p || v1.set(0, -9, 0), quat, b.leaf ? v2.set(s * 1.5, s * .3, s * 2.3) : v2.set(s, b.flat ? s * .35 : s, s)); bitsMesh.setMatrixAt(i, mat4);
   });
   puffs.forEach((b, i) => { if (b.t >= 1 && b.off) return; b.off = b.t >= 1; if (b.t < 1) { b.t = Math.min(1, b.t + dt / b.life); b.p.addScaledVector(b.v, dt); b.v.multiplyScalar(1 - dt * 1.3); } const s = b.t < 1 ? b.size * (.35 + b.t) * smooth((1 - b.t) * 3) : .0001; mat4.compose(b.p || v1.set(0, -9, 0), quat.identity(), v2.setScalar(Math.max(s, .0001))); puffMesh.setMatrixAt(i, mat4); });
-  bitsMesh.instanceMatrix.needsUpdate = puffMesh.instanceMatrix.needsUpdate = true;
+  bitsMesh.instanceMatrix.needsUpdate = puffMesh.instanceMatrix.needsUpdate = true; bitsMesh.visible = bits.some(b => !b.off); puffMesh.visible = puffs.some(b => !b.off);
 }
 bits.forEach(b => { b.off = false; }); puffs.forEach(b => { b.off = false; });
 const toPack = () => new Vector3(fox.position.x, fox.position.y + 1, fox.position.z);
@@ -291,7 +291,7 @@ function melt(x, z, r, rate, dt, how, a = 0) {
   if (sum) touch(i0, i1, j0, j1, sum);
   return sum * CELL * CELL;
 }
-function touch(i0, i1, j0, j1, sum) { soften(Math.max(0, i0 - 1), Math.min(N, i1 + 1), Math.max(0, j0 - 1), Math.min(N, j1 + 1)); shape(snow, snowTop, paintSnow, Math.max(0, i0 - 2), Math.min(N, i1 + 2), Math.max(0, j0 - 2), Math.min(N, j1 + 2)); const from = at(i0, j0); bornAttr.addUpdateRange(from, at(i1, j1) + 1 - from); bornAttr.needsUpdate = coverMap.needsUpdate = true; volume = Math.max(0, volume - sum * CELL * CELL); }
+function touch(i0, i1, j0, j1, sum) { land.tiles.forEach(t => { if (t.p * TILE <= i1 + 3 && (t.p + 1) * TILE >= i0 - 3 && t.q * TILE <= j1 + 3 && (t.q + 1) * TILE >= j0 - 3) t.visible = true; }); soften(Math.max(0, i0 - 1), Math.min(N, i1 + 1), Math.max(0, j0 - 1), Math.min(N, j1 + 1)); shape(snow, snowTop, paintSnow, Math.max(0, i0 - 2), Math.min(N, i1 + 2), Math.max(0, j0 - 2), Math.min(N, j1 + 2)); const from = at(i0, j0); bornAttr.addUpdateRange(from, at(i1, j1) + 1 - from); bornAttr.needsUpdate = coverMap.needsUpdate = true; volume = Math.max(0, volume - sum * CELL * CELL); }
 // The mill works on one strip of the island at a time, so that no frame has to redraw everything.
 let strip = 0;
 function breeze(dt) { const h = 8, j0 = strip * h, j1 = Math.min(N, j0 + h - 1), loss = .0006 * dt * Math.ceil(V / h); let sum = 0; for (let a = at(0, j0); a <= at(N, j1); a++) if (D[a]) { const k = D[a] - loss < .05 ? D[a] : loss; D[a] -= k; sum += k; zoneLeft[Z[a]] -= k * CELL * CELL; if (!D[a]) B[a] = clock; cover8(a); } if (sum) touch(0, N, j0, j1, sum); strip = (strip + 1) % Math.ceil(V / h); }
@@ -480,8 +480,9 @@ function draw(dt) {
   fox.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * .9 * run; }); fox.arms[0].rotation.x = -.15 + Math.sin(ph) * .7 * run; fox.body.position.y = Math.abs(Math.sin(ph)) * .13 * run + Math.sin(clock * 2.4) * .012; fox.body.rotation.x = .1 * run; fox.tail.rotation.y = Math.sin(clock * 3 + ph * .3) * .35; fox.head.rotation.z = Math.sin(clock * 1.7) * .05;
   fox.hand.children.forEach(m => { if (m.flick) m.scale.set(m.flick * (1 + meltGlow * .15), m.flick * (1 + Math.sin(clock * 17) * .1 + meltGlow * .45), m.flick * (1 + meltGlow * .15)); if (m.twirl) m.rotation.y = clock * 9; }); fox.hand.rotation.y = !S.isle ? 0 : Math.sin(clock * 11) * .5 * meltGlow; camp0.fire.scale.set(.34, .34 * (1 + Math.sin(clock * 13) * .12), .34); camp0.fire.rotation.y = clock * .7;
   for (const t of pines) if (t.cap) { const d = depth(t.position.x + .9, t.position.z + .9) + depth(t.position.x - .9, t.position.z + .9); if (!d && t.cap.visible) { t.cap.scale.multiplyScalar(1 - dt * 1.8); if (t.cap.scale.x < .72) t.cap.visible = false; } }
+  for (const t of plants) t.visible = t.grow > 0;
   for (const t of plants) if (t.grow < 1 && bareFor(t.position.x, t.position.z) > 3.4) { t.grow = Math.min(1, t.grow + dt * 1.3); t.scale.setScalar(Math.max(.001, t.size * t.grow * (1 + .4 * Math.sin(t.grow * Math.PI)))); }
-  for (const list of [pines, plants]) for (const m of list) { const dz = m.position.z - hero.z, on = dz > -.1 && dz < 4.2 && Math.abs(m.position.x - hero.x) < 1.9 && !finale; if (on !== !!m.ghost) { m.ghost = on; m.traverse(o => { if (o.isMesh) o.material = on ? GHOST : MAT; }); } }
+  for (const list of [pines, plants]) for (const m of list) { const dz = m.position.z - hero.z, on = m.visible && dz > -.7 && dz < 4.2 && Math.abs(m.position.x - hero.x) < 2.1 && !finale; if (on !== !!m.ghost) { m.ghost = on; m.traverse(o => { if (o.isMesh) o.material = on ? GHOST : MAT; }); } }
   plantBeds(dt); moveAir(dt, p); hideBare(); hideBare();
   flags.forEach((f, i) => { if (!f.visible) return; f.cloth.rotation.y = Math.sin(clock * 3 + i) * .35; if (f.pop > 0) { f.pop = Math.max(0, f.pop - dt * 1.2); f.scale.setScalar(1 + Math.sin(f.pop * 14) * f.pop * .5); } });
   // Rings of warm air or waves run from the tool while it works.
@@ -514,7 +515,15 @@ function draw(dt) {
   ending.visible = finale > 0 && finale < 10; if (ending.visible) { const t = smooth(finale / 4), bow = S.isle === 1; ending.position.set(hero.x - Math.sin(ang) * 46, bow ? mix(-19, -4, t) : mix(-16, 13, t), hero.z - Math.cos(ang) * 46); ending.rotation[S.isle ? 'y' : 'z'] = bow || S.isle === 2 ? ang : clock * .2; }
   sun.position.set(hero.x - 13, 24, hero.z + 10); sun.target.position.set(hero.x, 0, hero.z);
   if (draw.w !== wide || draw.h !== H || draw.q !== quality) { draw.w = wide; draw.h = H; draw.q = quality; camera.aspect = asp; camera.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality)); renderer.setSize(wide, H, false); }
-  fillPics($('veil').hidden ? 1 : 4); renderer.render(scene, camera);
+  detail(); fillPics($('veil').hidden ? 1 : 4); renderer.render(scene, camera);
+}
+// Figures that are small on the screen are drawn with fewer triangles, on slow phones sooner.
+let rich = [], richAt = -9, shade = false;
+function detail() {
+  if (clock - richAt > 2 || clock < richAt) { richAt = clock; rich = []; world.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; const g = o.rich || o.geometry; if (g.keep && g.index.count > 2700) { o.rich = g; rich.push(o); } }); }
+  const near = draw.h / (2 * Math.tan(camera.fov * Math.PI / 360)) / (slowed ? 9 : 5);
+  if (slowed) { for (const m of beds) if (m.geometry.index.count > 330) m.geometry = coarse(m.geometry); sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = shade = !shade; }
+  for (const o of rich) { const e = o.matrixWorld.elements, low = coarse(o.rich), k = low.cell * Math.hypot(e[0], e[1], e[2]) * near / (Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) || 1); if (o.geometry === low ? k > 1.12 : k < 1) o.geometry = o.geometry === low ? o.rich : low; }
 }
 // The arrow shows the way home with a full backpack, to a surprise, and to the last snow at the end.
 let snowGoal = null, snowAt = -9;

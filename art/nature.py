@@ -61,13 +61,13 @@ def trees():
         c.ring('#8a5c33', (x, .12 + t * 2.4, 0), .185 - t * .06, .025, (1.57, 0, -.3 * t), 12, 5, tex=WOOD)
     for i in range(9):
         q = i * math.tau / 9; ux, uz = math.cos(q), math.sin(q); col = ['#4fae4a', '#3f9a43', '#66c054'][i % 3]
-        for s in (-1, 1):
-            n = 7
-            pts = [(.62 + ux * r, 2.62 + .42 * math.sin(r * 1.5) - r * r * .42, uz * r) for r in [j * 1.6 / n for j in range(n + 1)]]
-            for j in range(1, n):
-                x, y, z = pts[j]; L = .42 * math.sin(math.pi * (j + .8) / (n + 1.6)) + .1
-                tip = (x + ux * .2 - uz * s * L, y - .2, z + uz * .2 + ux * s * L)
-                c.tube(col, [(x, y, z), tip], .055, 4, end=.008, tex=LEAF)
+        rows, n = [], 18
+        for j in range(n + 1):
+            r = .06 + j * 1.75 / n
+            y = 2.64 + .42 * math.sin(r * 1.5) - r * r * .42
+            L = (.5 * math.sin(math.pi * (j + 1.2) / (n + 2)) ** .7) * (1 if j % 2 else .62) + .02
+            rows.append([(.62 + ux * (r + out) - uz * w * L, y - abs(w) * L * .5, uz * (r + out) + ux * w * L) for w, out in ((-1, .1 * (j % 2)), (-.45, 0), (0, 0), (.45, 0), (1, .1 * (j % 2)))])
+        c.sheet(col, rows, tex=LEAF)
         c.tube('#5fa83f', [(.62 + ux * r, 2.62 + .42 * math.sin(r * 1.5) - r * r * .42, uz * r) for r in (0, .4, .8, 1.2, 1.6)], .035, 5, end=.01, tex=LEAF)
     for i in range(3):
         c.ball('#6b4326', (.62 + math.cos(i * 2.1) * .2, 2.5, math.sin(i * 2.1) * .2), .15, u=10, v=8, tex=WOOD)
