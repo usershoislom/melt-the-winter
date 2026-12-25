@@ -53,8 +53,8 @@ const makeDecor = k => k === 'swing' ? makeSwing() : k === 'globe' ? makeGlobe()
 
 // The wardrobe. slot: where it is worn, so that a hat goes with a scarf and a cape.
 const WEAR = { scarf: ['neck', 20], bow: ['neck', 25], party: ['head', 40], glasses: ['face', 50], hat: ['head', 60], pumpkin: ['head', 80], cape: ['back', 110], wizard: ['head', 140], crown: ['head', 170], wings: ['back', 200], hero: ['back', 230], helmet: ['head', 260] };
-const WEAR_PAY = .04;   // every piece in the wardrobe adds this much to each load
-const DECOR = { lamp: 25, flowers: 30, bench: 40, picnic: 55, swing: 70, well: 85, slide: 100, trampoline: 120, globe: 140, train: 170, statue: 200, treehouse: 240 };
+const WEAR_PAY = .02;   // every piece in the wardrobe adds this much to each load
+const DECOR = { lamp: 20, flowers: 25, bench: 35, picnic: 45, swing: 60, well: 70, slide: 85, trampoline: 100, globe: 115, train: 140, statue: 165, treehouse: 200 };
 const FINDS = ['mitten', 'star', 'shell', 'key', 'bell', 'horn', 'duck', 'acorn', 'fish', 'cup', 'kite', 'diamond'];
 function dress(fox, wear, boots) {
   fox.extra.clear(); fox.top.clear();

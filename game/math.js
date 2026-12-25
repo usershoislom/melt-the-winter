@@ -14,9 +14,10 @@ const SKILL_SETS = {
   logic: ['pattern', 'odd', 'shadow', 'pairs', 'scales']
 };
 const SKILLS = Object.values(SKILL_SETS).flat(), LOGIC = SKILL_SETS.logic;
-const MOST_GOALS = 6;
-// What a child of this age starts with. Grown-ups can change it.
-const goalsFor = age => age <= 5 ? ['add10', 'pattern', 'shadow'] : age === 6 ? ['add10', 'compare', 'pattern', 'odd'] : age === 7 ? ['add20', 'sub20', 'row', 'pattern'] : age === 8 ? ['add100', 'sub20', 'groups', 'scales'] : ['add100', 'sub100', 'times', 'divide', 'scales'];
+// Every part of every island trains one skill. Our own choice follows this ladder: a child starts at the step for the age,
+// five skills take turns on one island, and the next islands go on a little higher. Grown-ups can change any part.
+const LADDER = ['add10', 'pattern', 'compare', 'odd', 'letter', 'shadow', 'add20', 'row', 'sub20', 'pairs', 'groups', 'scales', 'add100', 'clock', 'times', 'sub100', 'chain', 'divide'], AGESTEP = { 4: 0, 5: 0, 6: 0, 7: 5, 8: 8, 9: 11, 10: 13 };
+function planFor(age, isle, parts) { const from = Math.min(LADDER.length - 5, (AGESTEP[age] ?? 5) + Math.floor(isle * .55)), five = LADDER.slice(from, from + 5), first = five.findIndex(k => !LOGIC.includes(k)); return Array.from({ length: parts }, (_, i) => five[(first + i) % 5]); }
 const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const pick = list => list[rnd(0, list.length - 1)];
 const shuffle = list => { const l = list.slice(); for (let i = l.length - 1; i > 0; i--) { const j = rnd(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };

@@ -1,6 +1,6 @@
 # Builds the iPhone and iPad app on GitHub's Mac, starts it in a simulator and keeps a screenshot. No Apple account needed.
 name: iPhone and iPad
-on: { workflow_dispatch: {}, push: { branches: [main], paths: ['ios/**', 'game/**', 'shell/**', 'build.py', '.github/workflows/ios.yml'] } }
+on: { workflow_dispatch: {} }   # by hand only, until the web version is ready
 permissions: { contents: write }
 concurrency: { group: ios, cancel-in-progress: true }
 jobs:

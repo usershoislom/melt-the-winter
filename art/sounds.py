@@ -1,11 +1,12 @@
-"""Builds game/sounds.js from public domain (CC0) recordings. Run: python art/sounds.py
+"""Builds game/sounds.js: soft sounds made by voices.py and public domain (CC0) recordings. Run: python art/sounds.py
 
-Needs ffmpeg and the internet. Every entry of PICK is one moment in the game with its choices; the first choice is the one
-the game starts with, and a grown-up can listen to all of them and change it. Sources are listed in game/SOUNDS.md.
+Needs ffmpeg and the internet. Every moment in the game has choices: first the made ones, then the recordings of PICK. The first
+choice is the one the game starts with, and a grown-up can listen to all of them and change it. Sources are listed in game/SOUNDS.md.
 """
-import base64, concurrent.futures as cf, json, subprocess, tempfile, urllib.parse, urllib.request, wave
+import base64, concurrent.futures as cf, io, json, subprocess, tempfile, urllib.parse, urllib.request, wave
 from pathlib import Path
 import numpy as np
+import voices
 
 ROOT = Path(__file__).resolve().parent.parent
 OGA = 'https://raw.githubusercontent.com/zuujis-cc0/{repo}/HEAD/{path}'
@@ -26,17 +27,11 @@ PICK = {
     'buy': (1.8, 0, [RETRO + 'power_up_03.ogg', RETRO + 'power_up_05.ogg', MAGIC + '2.wav', RPG + 'item_gem_04.ogg']),
     'chest': (1.8, 0, [RPG + 'item_coins_04.ogg', C1 + 'key_open_01.ogg', C2 + 'lock_open_01.ogg', MAGIC + '4.wav']),
     'surprise': (2.2, 0, [MAGIC + '1.wav', MAGIC + '5.wav', 'gem-collect-sfx/gem-gather-mono-files/gem-gather-reverb.wav', 'ui-sound-effects-button-clicks-user-feedback-notifications/ui_ogg/ui_ogg/chimes.ogg']),
-    'friend': (1.6, 0, ['forest-bird-sounds/forest_birds/Forest Birds/Forest Birds 3.wav', 'penguin-sounds/penguin/ogg/penguin_01.ogg', 'frog-croaks/croak_02.mp3', 'forest-bird-sounds/forest_birds/Forest Birds/Forest Birds 5.wav']),
     'meadow': (3.2, 0, [WINS + 'Vibraphone.ogg', WINS + 'SteelDrums.ogg', WINS + 'Pizzicato.ogg', WINS + 'Nylon.ogg']),
     'win': (5.6, 0, [WINS + 'Fantasia.ogg', WINS + 'Brass.ogg', WINS + 'Strings.ogg', WINS + 'GrandPiano.ogg', WINS + 'Banjo.ogg']),
     'full': (1.2, 0, [ui('maximize_006'), ui('question_001'), C1 + 'bell_02.ogg', ui('glass_001')]),
     'heat': (1.8, 0, [RETRO + 'power_up_04.ogg', RETRO + 'power_up_06.ogg', MAGIC + '7.wav']),
     'jump': (.8, 0, ['boings/bing_01_0.mp3', '3-pop-sounds/3pops/3pops/pop3.ogg', hit('impact_soft_heavy_001'), 'boings/bing_02.mp3']),
-    'step': (.4, 0, [hit('footstep_snow_000'), '4-dry-snow-steps/qubodup-snow_steps_dry_0/qubodup-snow_steps_dry/snow_step_dry-01.flac', '4-dry-snow-steps/qubodup-snow_steps_dry_0/qubodup-snow_steps_dry/snow_step_dry-03.flac', hit('footstep_grass_001')]),
-    'melt': (4.0, 1, [LOOP + 'water_flowing.ogg', C2 + 'loop_water_01.ogg', LOOP + 'water_boiling.ogg', LOOP + 'noise_03.ogg']),
-    'fire': (4.0, 1, ['synthesized-fire-sound-effect/fire_sound_effect_0.mp3', LOOP + 'noise_02.ogg']),
-    'fan': (4.0, 1, ['wind-whoosh-loop/wind woosh loop.ogg', LOOP + 'machine_04.ogg', LOOP + 'machine_02.ogg']),
-    'air': (9.0, 1, ['forest-bird-sounds/forest_birds/Forest Birds/Raw/Forest 2.wav', 'forest-bird-sounds/forest_birds/Forest Birds/Raw/Forest 3.wav', C2 + 'loop_ambient_02.ogg']),
 }
 
 
@@ -72,7 +67,7 @@ def encode(raw, longest, loop):
         length = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', b], capture_output=True, text=True).stdout)
         peak = [l for l in subprocess.run(['ffmpeg', '-i', b, '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr.splitlines() if 'max_volume' in l or 'mean_volume' in l]
         mean, top = (float(l.split(':')[1].split()[0]) for l in peak)
-        gain = min(-1 - top, (-27 if loop else -19) - mean)
+        gain = min(-4 - top, (-27 if loop else -22) - mean)
         if loop:
             f = min(.5, length / 4)
             with wave.open(str(b)) as w:
@@ -83,25 +78,41 @@ def encode(raw, longest, loop):
                 w.setparams((1, 2, 44100, 0, 'NONE', '')); w.writeframes(np.clip(body, -32000, 32000).astype('<i2').tobytes())
             run('-i', b, '-b:a', '56k', c)
         else:
-            run('-i', b, '-af', f'volume={gain}dB,afade=t=out:st={max(0, length - 0.1)}:d=0.1', '-b:a', '64k', c)
+            run('-i', b, '-af', f'volume={gain}dB,lowpass=f=5200,afade=t=out:st={max(0, length - 0.1)}:d=0.1', '-b:a', '64k', c)
         return c.read_bytes(), length
+
+
+def wav(x):
+    """A made sound as the bytes of a wav file."""
+    out = io.BytesIO()
+    with wave.open(out, 'wb') as w:
+        w.setparams((1, 2, voices.RATE, 0, 'NONE', '')); w.writeframes((x * 20000).astype('<i2').tobytes())
+    return out.getvalue()
 
 
 def main():
     for r in [''] + [f'-{i}' for i in range(2, 13)]:
         manifest('opengameart-sound-effect' + r)
-    jobs = [(k, i, s, t, loop) for k, (t, loop, l) in PICK.items() for i, s in enumerate(l)]
+    jobs = [(k, make, 3) for k, l in voices.SOFT.items() for make in l] + [(k, s, t) for k, (t, _, l) in PICK.items() for s in l] + [('voice ' + k, make, 3) for k, make in voices.VOICE.items()]
+    raw = lambda s: wav(voices.made(s)) if callable(s) else fetch(s)
     with cf.ThreadPoolExecutor(8) as pool:
-        done = list(pool.map(lambda j: encode(fetch(j[2]), j[3], j[4]), jobs))
-    out, notes, size = {}, [], 0
-    for (k, i, s, t, loop), (mp3, length) in zip(jobs, done):
-        out.setdefault(k, []).append(base64.b64encode(mp3).decode()); size += len(mp3)
-        link = f'https://github.com/{s[0]}' if isinstance(s, tuple) else f'https://opengameart.org/content/{s.split("/")[0]}'
-        notes.append(f'| {k} {i + 1} | {(s[1] if isinstance(s, tuple) else s).split("/")[-1]} | {"Kenney" if isinstance(s, tuple) else "OpenGameArt"} | {link} | {length:.1f} s |')
-        print(k, i + 1, f'{length:.2f}s', len(mp3) // 1024, 'KB')
-    (ROOT / 'game/sounds.js').write_text('// Built by art/sounds.py from CC0 recordings, see SOUNDS.md. moment: [mp3 as base64, ...]\nconst SOUND_DATA = ' + json.dumps(out, separators=(',', ':')) + ';\n', 'utf-8', newline='\n')
-    (ROOT / 'game/SOUNDS.md').write_text('# Sounds\n\nAll recordings are in the public domain (CC0). They were cut, levelled and turned into mp3 by `art/sounds.py`.\n\n| In the game | File | From | Page | Length |\n| --- | --- | --- | --- | --- |\n' + '\n'.join(notes) + '\n', 'utf-8', newline='\n')
-    print('total', size // 1024, 'KB')
+        done = list(pool.map(lambda j: encode(raw(j[1]), j[2], 0), jobs))
+    out, voice, notes, size = {}, {}, [], 0
+    for (k, s, t), (mp3, length) in zip(jobs, done):
+        text = base64.b64encode(mp3).decode(); size += len(mp3)
+        if k.startswith('voice '):
+            voice[k[6:]] = text; name = k
+        else:
+            out.setdefault(k, []).append(text); name = f'{k} {len(out[k])}'
+        if callable(s):
+            notes.append(f'| {name} | made by art/voices.py | | | {length:.1f} s |')
+        else:
+            link = f'https://github.com/{s[0]}' if isinstance(s, tuple) else f'https://opengameart.org/content/{s.split("/")[0]}'
+            notes.append(f'| {name} | {(s[1] if isinstance(s, tuple) else s).split("/")[-1]} | {"Kenney" if isinstance(s, tuple) else "OpenGameArt"} | {link} | {length:.1f} s |')
+    order = [k for k in PICK if k in out] + [k for k in out if k not in PICK]
+    (ROOT / 'game/sounds.js').write_text('// Built by art/sounds.py, see SOUNDS.md. moment: [mp3 as base64, ...], and one voice for every animal\nconst SOUND_DATA = ' + json.dumps({k: out[k] for k in order}, separators=(',', ':')) + ';\nconst VOICE_DATA = ' + json.dumps(voice, separators=(',', ':')) + ';\n', 'utf-8', newline='\n')
+    (ROOT / 'game/SOUNDS.md').write_text('# Sounds\n\nThe first choice for most moments and all voices are made by `art/voices.py`: soft, short, without high notes. The recordings are in the public domain (CC0); they were cut, levelled, softened and turned into mp3 by `art/sounds.py`.\n\n| In the game | File | From | Page | Length |\n| --- | --- | --- | --- | --- |\n' + '\n'.join(notes) + '\n', 'utf-8', newline='\n')
+    print(len(done), 'sounds,', size // 1024, 'KB')
 
 
 main()

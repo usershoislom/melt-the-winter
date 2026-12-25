@@ -2,11 +2,11 @@
 import fs from 'fs';
 import vm from 'vm';
 const game = new URL('../game/', import.meta.url), read = f => fs.readFileSync(new URL(f, game), 'utf8'), box = vm.createContext({});
-vm.runInContext(read('math.js') + read('text.js') + ['es', 'fr', 'pt'].map(l => read(`text-${l}.js`)).join('') + read('models.js').split('\nconst MODEL_DATA')[0] + ';this.api={SKILLS,MAKE,makeTask,signs,record,nextTask,newSkill,TEXT,KINDS,GOODS,MODEL_HEAD,goalsFor,LETTERS}', box);
-const { SKILLS, makeTask, signs, record, nextTask, TEXT, KINDS, GOODS, MODEL_HEAD, goalsFor, LETTERS } = box.api;
+vm.runInContext(read('math.js') + read('text.js') + ['es', 'fr', 'pt'].map(l => read(`text-${l}.js`)).join('') + read('models.js').split('\nconst MODEL_DATA')[0] + ';this.api={SKILLS,MAKE,makeTask,signs,record,nextTask,newSkill,TEXT,KINDS,GOODS,MODEL_HEAD,planFor,LETTERS}', box);
+const { SKILLS, makeTask, signs, record, nextTask, TEXT, KINDS, GOODS, MODEL_HEAD, planFor, LETTERS } = box.api;
 let bad = 0, n = 0; const fail = (...m) => { if (bad++ < 20) console.log('FAIL', ...m); };
 for (const m of [...Object.values(KINDS).flat(), ...GOODS]) if (!MODEL_HEAD[m]) fail('no picture', m);
-for (const age of [4, 5, 6, 7, 8, 9]) if (!goalsFor(age).every(k => SKILLS.includes(k))) fail('goals', age);
+for (const age of [4, 5, 6, 7, 8, 9]) for (let isle = 0; isle < 12; isle++) for (const parts of [5, 9]) { const plan = planFor(age, isle, parts); if (plan.length !== parts || !plan.every(k => SKILLS.includes(k))) fail('plan', age, isle, plan); }
 const top = { add10: [10, 10, 10], add20: [10, 20, 20], sub20: [10, 20, 20], add100: [100, 100, 100], sub100: [100, 100, 100], groups: [15, 20, 30], times: [90, 36, 81], divide: [10, 25, 81], chain: [10, 20, 50] };
 for (const lang of Object.keys(TEXT)) for (const k of SKILLS) for (let lv = 1; lv <= 3; lv++) for (let i = 0; i < (k === 'letter' || lang === 'en' ? 400 : 20); i++) {
   const t = makeTask(k, lv, lang, TEXT[lang].pets), id = `${lang} ${k} ${lv} ${signs(t)}`; n++;

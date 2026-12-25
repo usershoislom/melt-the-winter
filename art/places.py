@@ -317,16 +317,72 @@ def camps():
     b.clay(E(WOODC, (0, .18, 0), (.78, .52, 1.75)), R(WOODC, (0, .3, 1.35), (0, .75, 1.95), .2, .1), cut(B('#c98b4a', (0, .78, -.05), (1.12, .8, 2.45), r=.3, k=.02)), k=.12, tex=WOOD)
     for i in range(3):
         b.box('#d9a05c', (0, .42, -.9 + i * .75), (1.2, .06, .28), bevel=.02, tex=WOOD)
-    b.tube(WOODD, [(0, .3, .25), (0, 3.2, .2)], .06, 8, end=.045, tex=WOOD).tube(WOODD, [(0, .85, .2), (0, .8, -1.35)], .04, 7, tex=WOOD)
-    for i in range(5):
-        y0, y1 = .92 + i * .42, .92 + (i + 1) * .42; w = lambda y: 1.45 * (1 - (y - .92) / 2.15) + .04
-        b.slab([WHITE, RED][i % 2], (0, 0, .12), [(0, y0), (0, y1), (-w(y1), y1), (-w(y0), y0)], .035, (0, -1.5708, 0), .006, CLOTH, split=.3)
-    b.slab(SUN, (0, 3.32, .0), [(-.02, .12), (-.02, -.12), (-.42, 0)], .03, (0, -1.5708, 0), .006, CLOTH)
     r = Figure('ring', ao=.3); r.ring(RED, (0, 0, 0), .24, .085, u=24, v=9, gloss=.7)
     r.drop()
     b.add(r, (.72, .42, -.6), 1, (0, 1.4, 0))
     for i in range(4):
         q = i * 1.5708 + .785; b.box(WHITE, (.74, .42 + math.sin(q) * .24, -.6 + math.cos(q) * .24), (.18, .13, .18), (-q, 0, 0), .04, gloss=.6)
+
+
+
+def voyage():
+    """The boat grows with every trip: one thing for each crossing."""
+    f = lambda n, **o: Figure('boat.' + n, .04, ground=False, reach=.3, **o)
+    o = f('oars')
+    for s in (-1, 1):
+        o.tube('#d9a05c', [(s * .45, .95, .25), (s * 1.55, .15, -.25)], .035, 8, tex=WOOD).box('#e8b877', (s * 1.72, .03, -.33), (.42, .05, .2), (0, s * .42, s * -.62), .02, WOOD).box(RED, (s * 1.84, -.05, -.385), (.12, .055, .205), (0, s * .42, s * -.62), .02).ring(STEELD, (s * .74, .72, .12), .07, .02, (1.57, 0, 0), 14, 6, tex=METAL)
+    m = f('sail')
+    m.tube(WOODD, [(0, .3, .25), (0, 3.2, .2)], .06, 8, end=.045, tex=WOOD).tube(WOODD, [(0, .85, .2), (0, .8, -1.35)], .04, 7, tex=WOOD)
+    for i in range(5):
+        y0, y1 = .92 + i * .42, .92 + (i + 1) * .42; w = lambda y: 1.45 * (1 - (y - .92) / 2.15) + .04
+        m.slab([WHITE, RED][i % 2], (0, 0, .12), [(0, y0), (0, y1), (-w(y1), y1), (-w(y0), y0)], .035, (0, -1.5708, 0), .006, CLOTH, split=.3)
+    w = f('wheel')
+    w.box(WOODC, (0, .72, .72), (.16, .6, .16), bevel=.03, tex=WOOD).ring('#8a5a32', (0, 1.08, .6), .25, .035, (0, 0, 0), 26, 8, tex=WOOD).ball(GOLD, (0, 1.08, .6), .06, tex=METAL)
+    for i in range(8):
+        q = i * math.tau / 8; w.tube('#a86b3c', [(0, 1.08, .6), (math.cos(q) * .36, 1.08 + math.sin(q) * .36, .6)], .018, 6, tex=WOOD).ball('#a86b3c', (math.cos(q) * .37, 1.08 + math.sin(q) * .37, .6), .032, u=8, v=6, tex=WOOD)
+    l = f('lamp')
+    l.tube('#39404f', [(0, .75, 1.72), (0, 1.35, 1.8), (0, 1.5, 1.98)], .03, 7, tex=METAL).rod('#39404f', (0, 1.5, 2.02), (.15, .05, .15), n=14, tex=METAL).ball('#ffe27a', (0, 1.36, 2.02), (.12, .13, .12), glow=1).rod('#39404f', (0, 1.22, 2.02), (.13, .04, .13), n=14, tex=METAL)
+    g = f('flags')
+    pts = [(0, 1.0, 1.75), (0, 1.75, 1.0), (0, 2.5, .3), (0, 1.8, -.7), (0, 1.0, -1.5)]
+    g.tube(WHITE, pts, .012, 5)
+    path = catmull(pts, 3)
+    for i, (x, y, z) in enumerate(path[1:-1]):
+        g.slab([RED, SUN, BLUE, LEAFG][i % 4], (0, y - .02, z), [(-.13, 0), (.13, 0), (0, -.28)], .02, (0, 1.5708, 0), .004, CLOTH, split=0)
+    r = f('roof')
+    for i in range(6):
+        r.slab([SUN, WHITE][i % 2], (-.62 + i * .248, 1.62 - abs(i - 2.5) * .03, -.75), [(-.124, -.62), (.124, -.62), (.124, .62), (-.124, .62)], .04, (1.5708, 0, 0), .008, CLOTH, split=.3)
+        r.ball([SUN, WHITE][i % 2], (-.62 + i * .248, 1.55 - abs(i - 2.5) * .03, -.12), (.124, .1, .025), u=12, v=8, tex=CLOTH)
+    for x in (-1, 1):
+        for z in (-1.3, -.2):
+            r.tube(WOODD, [(x * .6, .45, z), (x * .6, 1.55, z)], .03, 7, tex=WOOD)
+    a = f('anchor')
+    a.tube('#5f7184', [(.98, .95, .9), (.98, .2, .9)], .045, 8, tex=METAL).ring('#5f7184', (.98, 1.03, .9), .09, .025, (0, 1.57, 0), 16, 7, tex=METAL).tube('#5f7184', [(.98, .42, .6), (.98, .2, .7), (.98, .14, .9), (.98, .2, 1.1), (.98, .42, 1.2)], .045, 8, tex=METAL).tube('#5f7184', [(.98, .8, .74), (.98, .8, 1.06)], .035, 7, tex=METAL)
+    t = f('scope')
+    t.tube(WOODD, [(-.4, .45, 1.0), (-.4, .98, 1.0)], .035, 7, tex=WOOD).rod('#d99a2b', (-.4, 1.1, 1.05), (.085, .4, .085), (1.25, 0, 0), n=16, tex=METAL).rod('#8a5a32', (-.4, 1.18, 1.33), (.1, .24, .1), (1.25, 0, 0), n=16, tex=WOOD).rod('#d99a2b', (-.4, 1.02, .8), (.065, .2, .065), (1.25, 0, 0), n=16, tex=METAL)
+    k = f('rockets')
+    for x in (-1, 1):
+        k.rod('#e4eaf2', (x * 1.02, .35, -.75), (.24, 1.0, .24), (1.5708, 0, 0), n=22, bevel=.05, tex=METAL).cone(RED, (x * 1.02, .35, 0), (.24, .5, .24), (1.5708, 0, 0), n=22, bevel=.03).rod('#39404f', (x * 1.02, .35, -1.33), (.2, .2, .2), (-1.5708, 0, 0), top=.75, n=20, tex=METAL).ring(SUN, (x * 1.02, .35, -.5), .245, .03, (0, 0, 0), 24, 7)
+        for q in (0, 2.1, 4.2):
+            k.box(RED, (x * 1.02 + math.sin(q) * .28, .35 + math.cos(q) * .28, -1.1), (.05, .26, .34), (0, 0, -q), .02)
+    d = f('radar')
+    d.tube('#aab6c6', [(.35, .5, 1.05), (.35, 1.4, 1.05)], .035, 7, tex=METAL).lathe(WHITE, (.35, 1.42, 1.05), [(0, 0), (.2, .04), (.34, .16), (.36, .2), (.33, .18), (.18, .08), (0, .05)], (.6, 0, 0), 22, gloss=.7).tube('#aab6c6', [(.35, 1.45, 1.08), (.35, 1.66, 1.2)], .015, 5, tex=METAL).ball('#7fe37a', (.35, 1.68, 1.21), .05, glow=.9)
+    v = f('wings')
+    for x in (-1, 1):
+        for i in range(4):
+            v.ball(['#ffffff', '#e6dcff', '#c9b8ff', '#ab95ff'][i], (x * (1.15 + i * .28), .75 + i * .13, -.15 - i * .17), (.5 - i * .05, .05, .24 - i * .025), (0, x * .35, x * .35), 14, 8, gloss=.5)
+
+
+def fireside():
+    """What makes the campfire a place to play: a kettle, a marshmallow, signs for the parts of an island."""
+    p = Figure('camp.pot', .05, reach=.3, ao=.4)
+    for i in range(3):
+        q = i * math.tau / 3 + .5; p.tube(WOODD, [(math.sin(q) * 1.02, 0, math.cos(q) * 1.02), (math.sin(q) * -.06, 2.0, math.cos(q) * -.06)], .045, 8, tex=WOOD)
+    p.ring('#c98b4a', (0, 1.86, 0), .08, .035, (1.57, 0, 0), 16, 7, tex=CLOTH).tube('#39404f', [(0, 1.86, 0), (0, 1.5, 0)], .018, 5, tex=METAL).ring('#39404f', (0, 1.24, 0), .4, .02, (0, .4, 0), 24, 6, .5, tex=METAL)
+    p.lathe('#4a5566', (0, .74, 0), [(0, 0), (.24, .01), (.42, .14), (.46, .3), (.4, .46), (.4, .46), (.45, .5), (.45, .5), (.4, .5), (.37, .42), (.4, .3), (.3, .14), (0, .12)], n=30, tex=METAL, gloss=.55)
+    m = Figure('marsh', .02, ground=False, ao=.2)
+    m.tube(WOODD, [(0, 0, 0), (0, .02, .8)], .018, 6, end=.012, tex=WOOD).rod('#fff6ea', (0, .02, .84), (.075, .15, .075), (1.57, 0, 0), n=18, bevel=.03, tex=CLOTH)
+    s = Figure('sign', .05, reach=.3)
+    s.tube(WOODD, [(0, 0, 0), (0, 1.5, 0)], .07, 9, end=.06, tex=WOOD).clay(E(STONEC, (.05, .04, .02), (.26, .14, .24)), k=.04, tex=STONE, cell=.06).rod('#c98b4a', (0, 1.62, 0), (.56, .1, .56), (1.5708, 0, 0), n=36, bevel=.03, tex=WOOD).ring('#8a5a32', (0, 1.62, .03), .55, .045, (0, 0, 0), 36, 8, tex=WOOD)
 
 
 def decor():
@@ -424,4 +480,4 @@ def decor():
     o.eyes(1.44, .31, .13, .05, color='#7a5200').ball('#7a5200', (0, 1.35, .44), (.05, .035, .035), gloss=1).slab('#fff0a0', (.55, 1.66, .1), star(.17), .07, (0, 0, .2), .015, glow=.6)
 
 
-MAKERS = [winter, autumn, sand, moon, camps, decor]
+MAKERS = [winter, autumn, sand, moon, camps, voyage, fireside, decor]

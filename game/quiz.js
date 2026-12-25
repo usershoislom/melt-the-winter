@@ -51,20 +51,34 @@ const SHOW = {
   clock: t => `<div id="help">${face(t.h, t.m)}</div>${choice(t.opts, o => `<b>${o}</b>`)}`,
   letter: t => `<div class="look">${pic(t.who)}<span class="bubble">?…</span></div>${choice(t.opts, o => `<b class="letter">${o}</b>`)}`,
   pattern: t => `<div class="chainrow${t.list.length > 5 ? ' much' : ''}">${t.list.map(p => pic(p)).join('')}<span class="hole">?</span></div>${choice(t.opts, o => pic(o))}`,
-  odd: t => `<div class="look small">${icon('ask')}</div>${choice(t.opts, o => pic(o), 'grid n' + t.opts.length)}`,
+  odd: t => `${choice(t.opts, o => pic(o), 'grid n' + t.opts.length)}<div class="bin" id="bin">${icon('bin')}</div>`,
   shadow: t => `<div class="look">${pic(t.what, 'dark')}</div>${choice(t.opts, o => pic(o))}`,
   pairs: t => `<div class="cardsgame n${t.cards.length}">${t.cards.map((c, i) => `<button data-act="card" data-i="${i}" aria-label="${i + 1}"><span>${icon('ask')}</span>${pic(c)}</button>`).join('')}</div>`,
   scales: t => `<div class="balances">${t.rows.map(([l, r]) => `<div class="balance"><div class="pan">${l.map(([g, n]) => Array.from({ length: n }, () => pic(g, 'mini')).join('')).join('')}</div><div class="pan"><b class="weight">${r[0]}</b></div><i></i></div>`).join('')}</div><div class="eq">${pic(t.ask[0][0], 'mini')}${sign('=')}${hole()}</div><div id="help"></div>${KEYPAD()}`
 };
-// Learned skills come back only now and then.
-function pickGoal() { const open = S.goals.filter(k => !S.sk[k]?.done), done = S.goals.filter(k => S.sk[k]?.done); return !open.length ? S.goals[S.jobs % S.goals.length] : done.length && S.jobs % 4 === 3 ? done[S.jobs % done.length] : open[S.jobs % open.length]; }
-// chest: the locked chest this puzzle opens; without it the task is the one at the campfire.
-function openJob(chest) {
-  const t = chest ? nextTask(S, LOGIC[(S.puzzles || 0) % LOGIC.length], T.pets) : nextTask(S, S.jobs ? pickGoal() : S.goals.find(k => MAKE[k] && !LOGIC.includes(k)) || S.goals[0], T.pets);
-  job = { t, chest, v: '', bad: 0, at: Date.now(), open: [], found: 0, tries: 0 };
-  const n = chest ? chestPay(true) : worth();
-  sheet(`<div class="top">${icon(chest ? 'lock' : 'fire')}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span></div><div class="task k-${t.kind}">${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job');
-  $('sheet').setAttribute('aria-label', chest ? T.locked : T.task);
+// How a puzzle works, shown with plain shapes and a hand, because the children cannot read yet. The one for the extra thing is always
+// there, the others only for the first few times.
+const DEMO = (() => {
+  const O = x => `<circle cx="${x}" cy="24" r="15" fill="${FIRST}"/>`, Q = (x, c = '') => `<rect class="${c}" x="${x - 14}" y="10" width="28" height="28" rx="6" fill="${SECOND}"/>`, hand = x => `<g class="point" style="--x:${x}px"><g transform="translate(${x - 9} 26) scale(1.050)">${ICON.hand}</g></g>`, box = (x, d) => `<rect x="${x - 20}" y="4" width="40" height="40" rx="9" fill="#fff" stroke="#b8a67c" stroke-width="3" stroke-dasharray="6 5"/>${d}`;
+  const star = (x, c) => `<g transform="translate(${x - 17} 7) scale(1.060)"><path fill="${c}" d="M16 2.500l4.200 8.800 9.600 1.200-7.100 6.700 1.900 9.600L16 24.100l-8.600 4.700 1.900-9.600-7.100-6.700 9.600-1.200z"/></g>`, arrowTo = x => `<path d="M${x - 9} 24h16m-7-8l8 8-8 8" fill="none" stroke="#8fa68a" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return {
+    odd: svg(290, 66, O(30) + O(72) + Q(114, 'out') + O(156) + arrowTo(200) + `<g transform="translate(226 4) scale(1.300)">${ICON.bin}</g>` + hand(114), 'demo'),
+    pattern: svg(290, 66, O(30) + Q(72) + O(114) + Q(156) + arrowTo(194) + box(236, `<g class="in">${O(236)}</g>`) + hand(236), 'demo'),
+    shadow: svg(220, 66, star(40, '#7c97a8') + arrowTo(84) + O(130) + star(176, '#ffc02e') + hand(176), 'demo'),
+    pairs: svg(220, 66, box(40, star(40, '#ffc02e')) + box(180, star(180, '#ffc02e')) + `<path d="M66 24h88" stroke="${'#6cc65a'}" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round"/>` + hand(180), 'demo')
+  };
+})();
+// What a part of an island trains: the grown-ups' choice, or ours.
+const skillOf = (isle, part) => S.plan[isle]?.[part] || planFor(kid().age, isle, ISLES[isle].n)[part], planOf = isle => ISLES[isle].spots.map((_, k) => skillOf(isle, k));
+// The task at the campfire belongs to the part of the island where most of this load comes from.
+const loadPart = () => +(Object.entries(S.by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
+// chest: the locked chest this puzzle opens. elder: tasks from the grown-up fox, one after another; done counts them.
+function openJob({ chest, elder: lesson, done = 0 } = {}) {
+  const part = lesson ? S.jobs % spots.length : loadPart(), k = chest ? LOGIC[(S.puzzles || 0) % LOGIC.length] : skillOf(S.isle, S.jobs ? part : 0), t = nextTask(S, k, T.pets), n = chest ? chestPay(true) : lesson ? elderPay() : worth();
+  job = { t, chest, elder: lesson, done, v: '', bad: 0, at: Date.now(), open: [], found: 0, tries: 0 };
+  const demo = DEMO[t.kind] && (t.kind === 'odd' || (S.sk[k]?.solved || 0) < 3) ? DEMO[t.kind] : '';
+  sheet(`<div class="top">${lesson ? pic('elder', 'mini') : icon(chest ? 'lock' : 'fire')}${lesson || chest ? '' : `<span class="part" style="--c:${SIGNS[part][1]}">${icon(SIGNS[part][0])}</span>`}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span>${lesson && done ? `<span class="pill run bump">${icon('ok')}${done}</span>` : ''}</div><div class="task k-${t.kind}">${demo}${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job' + (lesson ? ' lesson' : ''));
+  $('sheet').setAttribute('aria-label', chest ? T.locked : t.kind === 'odd' ? T.skills.odd : T.task);
 }
 function key(n) { if (!job || job.v === undefined || !$('ok')) return; job.v = n === '' ? job.v.slice(0, -1) : job.v.length < 3 ? String(+(job.v + n)) : job.v; $('ans').textContent = job.v || '?'; $('ans').classList.remove('hint'); $('ok').disabled = !job.v; }
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
@@ -78,7 +92,11 @@ function check() {
   // After three mistakes the answer shows faintly: the child writes it in and goes on.
   $('ans').textContent = job.bad > 2 ? job.t.ans : '?'; $('ans').classList.toggle('hint', job.bad > 2);
 }
-function choose(i, b) { const t = job.t; if ((typeof t.ans === 'number' ? i === t.ans : t.opts[i] === t.ans)) return solved(); b.disabled = true; miss(b); }
+function choose(i, b) {
+  const t = job.t; if (job.wait) return; if (!(typeof t.ans === 'number' ? i === t.ans : t.opts[i] === t.ans)) { b.disabled = true; miss(b); return; }
+  // The extra thing flies into the bin, so that the child sees what the task was about.
+  if (t.kind !== 'odd' || calm) return solved(); const j = job, im = b.firstChild, a = im.getBoundingClientRect(), z = $('bin').getBoundingClientRect(); job.wait = true; b.classList.add('gone'); $('bin').classList.add('eat'); SOUND.play('button'); im.style.transform = `translate(${z.left + z.width / 2 - a.left - a.width / 2}px,${z.top + z.height / 2 - a.top - a.height / 2}px) scale(.2) rotate(40deg)`; setTimeout(() => job === j && solved(), 520);
+}
 function card(i, b) {
   if (job.wait || job.open.includes(i) || b.classList.contains('done')) return;
   const all = [...document.querySelectorAll('.cardsgame button')]; b.classList.add('up'); job.open.push(i); SOUND.play('button'); if (job.open.length < 2) return;
