@@ -1,21 +1,41 @@
-# «Растопи зиму»: веб-версия и приложения
+# «Растопи зиму» / Melt the Winter: веб-версия и приложения
+
+Играть: https://usershoislom.github.io/melt-the-winter/
 
 - `game/`: исходники игры, точная копия из файлов проекта. Здесь ничего не правим.
-- `shell/`: общая прослойка. `shell.js` добавляет то, чего не хватает внутри приложений: вторую копию прогресса, возврат звука после звонка, голос на Android, отступы у выреза камеры, кнопку «Назад».
-- `web/`: готовая веб-версия. Работает без интернета, ставится на экран телефона.
+- `shell/`: общая прослойка. `shell.js` добавляет то, чего не хватает внутри приложений: вторую копию прогресса, возврат звука после звонка, голос на Android, отступы у выреза камеры, кнопку «Назад». В `shell/dev/` лежат проверки и рисование значков.
 - `android/`: приложение для Android. Без разрешения на интернет.
-- `ios/`: приложение для iPhone и iPad. Собирается только на Mac или на облачном Mac (`.github/workflows/ios.yml`).
-- `tools/`: Java, Gradle, Android SDK и эмулятор. Папку можно удалить, она нужна только для сборки.
+- `ios/`: приложение для iPhone и iPad. Собирается на Mac от GitHub (`.github/workflows/ios.yml`) после каждой отправки в `main`, снимки из симулятора попадают в ветку `ios-screenshots`.
+- `web/`, `android/app/src/main/assets/game/`, `ios/Melt/game/` создаёт `build.py`, поэтому в репозитории их нет.
+
+## Новый компьютер (Windows)
+
+Нужны Git for Windows, Python 3 и вход в GitHub (окно появится при первом `git push`).
+
+1. `git clone https://github.com/usershoislom/melt-the-winter.git`
+2. `python build.py`
+3. Из Git Bash: `./setup_tools.sh`, а с виртуальным телефоном `./setup_tools.sh --emulator`. Всё ложится в `tools/`.
+4. Перенести вручную `android/melt.jks` и `android/keystore.properties` со старого компьютера, см. ниже. Без них собирается только пробная версия.
+5. Автор коммитов в открытом репозитории: `git config user.name usershoislom` и `git config user.email 125740254+usershoislom@users.noreply.github.com`, чтобы не раскрывать настоящую почту.
 
 ## Новая версия игры
 
 1. Заменить файлы в `game/`.
 2. `python build.py` раскладывает игру по веб-версии и обоим приложениям. Если файла не хватает или игра обращается к чужому сайту, сборка остановится и скажет об этом.
-3. `python shell/dev/check_web.py` проверяет запуск, сохранение и работу без интернета.
-4. `./publish_web.sh` публикует веб-версию на GitHub Pages.
-5. Android, из Git Bash: увеличить `versionCode` в `android/app/build.gradle`, затем `source android/env.sh && cd android && ./gradlew assembleRelease`.
+3. `python shell/dev/check_web.py` проверяет запуск, сохранение и работу без интернета (нужен Microsoft Edge).
+4. Закоммитить и отправить в `main`, затем `./publish_web.sh` публикует веб-версию (ветка `gh-pages`).
+5. Android, из Git Bash: увеличить `versionCode` и `versionName` в `android/app/build.gradle`, затем `source android/env.sh && cd android && ./gradlew assembleRelease`. APK появится в `android/app/build/outputs/apk/release/`.
+6. Проверка на виртуальном телефоне: `source android/env.sh`, запустить `emulator.exe -avd melt`, поставить `app-debug.apk` через `adb install -r`, затем `python shell/dev/android_check.py`.
 
 ## Важно
 
-- Прогресс привязан к адресу страницы: `https://appassets.androidplatform.net` на Android и `melt://game` на iOS. Эти адреса и имя приложения `com.meltwinter.game` менять нельзя.
-- `android/keystore.properties` и `android/*.jks` подписывают приложение. Без них нельзя выпустить обновление, поэтому нужна копия в надёжном месте. В репозиторий они не попадают.
+- Прогресс игроков привязан к адресам: сайт выше, `https://appassets.androidplatform.net` на Android и `melt://game` на iOS. Эти адреса и имя приложения `com.meltwinter.game` менять нельзя.
+- `android/melt.jks` и `android/keystore.properties` подписывают приложение для Android. Без них нельзя выпустить обновление, которое ставится поверх старого. Репозиторий открытый, поэтому они в него не попадают (`.gitignore`), и отправлять их туда нельзя.
+- Отпечаток ключа (SHA-256), чтобы сверить после переноса: `a5df4a49b9c79c53bb7f0603f12f462a0a2f6c693ca5850ab690be29d51975fe`.
+- `source android/env.sh` нужен перед любой командой Android: он направляет Java, SDK и временную папку внутрь `tools/`. В обычной временной папке Windows локальные соединения Java могут не работать.
+- Установка на настоящий iPhone или iPad требует платной подписки Apple Developer Program.
+
+## Состояние на 25 декабря 2026
+
+- Веб-версия опубликована. Android 1.1 (`versionCode` 3) проверен на виртуальном телефоне с Android 16, на настоящем устройстве ещё нет.
+- Приложение для iPhone и iPad собирается и открывается в симуляторе. На одном снимке с iPhone картинка темнее, чем на iPad. Причина пока не найдена, для этого сборка делает серию снимков.
