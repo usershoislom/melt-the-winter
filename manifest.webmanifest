@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Растопи зиму",
+  "short_name": "Растопи зиму",
+  "description": "Лисёнок Пип расчищает острова от снега, а топливо даёт короткая задачка по математике. Для детей 6–8 лет.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#b9d3e6",
+  "theme_color": "#b9d3e6",
+  "categories": ["games", "education", "kids"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
