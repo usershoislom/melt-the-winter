@@ -1,5 +1,5 @@
 // Keeps the whole game on the device. build.py fills in the version and the list of files.
-const VERSION = '6fac98dadd59', FILES = ["./", "autumn.js", "font.css", "game.js", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "isles.js", "kit.js", "manifest.webmanifest", "math.js", "shell.js", "text-es.js", "text-fr.js", "text-pt.js", "text.js", "three.global.js", "worlds.js"];
+const VERSION = '0736c2433881', FILES = ["./", "art.js", "family.js", "font.css", "game.js", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "icons.js", "isles.js", "manifest.webmanifest", "math.js", "models.js", "props.js", "quiz.js", "shell.js", "sound.js", "sounds.js", "text-es.js", "text-family.js", "text-fr.js", "text-pt.js", "text.js", "three.global.js", "ui.js"];
 const BOX = 'melt-files-' + VERSION;
 self.addEventListener('install', e => e.waitUntil(caches.open(BOX).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith('melt-files-') && k !== BOX).map(k => caches.delete(k)))).then(() => self.clients.claim())));

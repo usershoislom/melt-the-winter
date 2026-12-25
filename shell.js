@@ -40,9 +40,6 @@
     shell.sound = () => contexts.map(c => c.state);
   }
 
-  // Reading a task aloud: the web page inside an Android app has no voice of its own.
-  if (android) { window.meltSpeak = (text, tag) => android.speak(String(text), tag, .9); window.meltHush = () => android.hush(); }
-
   // iPhone and iPad: a light tap instead of vibration, copying, and no zoom by pinching.
   if (ios) {
     if (!navigator.vibrate) navigator.vibrate = ms => { tell('tap', { ms: Array.isArray(ms) ? ms[0] : +ms || 0 }); return true; };
