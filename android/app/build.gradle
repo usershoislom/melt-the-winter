@@ -12,8 +12,8 @@ android {
         applicationId = 'com.meltwinter.game'
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = '1.2'
+        versionCode = 5
+        versionName = '1.2.1'
     }
     buildFeatures { buildConfig = true }
     signingConfigs { if (keysFile.exists()) release { storeFile = rootProject.file(keys.file); storePassword = keys.password; keyAlias = keys.alias; keyPassword = keys.password } }

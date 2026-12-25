@@ -596,7 +596,7 @@ function frame(now) {
   const on = $('veil').hidden ? meltGlow : 0, hum = S.isle ? S.tool > 1 ? 'air' : 'fan' : ['melt', 'fire', 'fan', 'air', 'air'][S.tool]; for (const k of ['fire', 'fan', 'air']) SOUND.hold(k, (k === hum ? on * .3 : 0) + (k === 'fire' && $('veil').hidden ? .22 * clamp(1 - Math.hypot(hero.x - CAMP.x, hero.z - CAMP.z) / 9) : 0)); SOUND.hold('melt', on * (S.isle ? .12 : .35));
   draw(dt); guide();
   // Slower phones get a lighter picture, fast ones a sharper one.
-  if (raw < .5) { counted++; spentTime += raw; if (counted === 90) { const f = spentTime / counted; if (f > .03) { slowed = true; if (quality > 1.5) quality -= .5; else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } else if (quality > 1) quality = 1; else if (snow.tiles[0].castShadow) snow.tiles.forEach(t => { t.castShadow = false; }); else sun.castShadow = false; } else if (f < .0185 && !slowed && quality < Math.min(3, devicePixelRatio || 1)) quality += .5; counted = spentTime = 0; } }
+  if (raw < .5 && now > settled) { counted++; spentTime += raw; if (counted === 90) { const f = spentTime / counted; if (f > .03) { slowed = true; if (quality > 1.5) quality -= .5; else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } else if (quality > 1) quality = 1; else if (snow.tiles[0].castShadow) snow.tiles.forEach(t => { t.castShadow = false; }); else sun.castShadow = false; } else if (f < .0185 && !slowed && quality < Math.min(3, devicePixelRatio || 1)) quality += .5; counted = spentTime = 0; } }
   requestAnimationFrame(frame);
 }
 function controls() {
@@ -618,12 +618,22 @@ function controls() {
   $('homeBtn').onclick = () => { SOUND.wake(); if (Math.hypot(hero.x - CAMP.x, hero.z - CAMP.z) < 3.4) openJob(); else homeward = true; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
 }
+// The graphics chip prepares every surface behind the loading sign, so that the first steps are smooth.
+let settled = Infinity;
+async function warmUp() {
+  const spare = model('coin'); spare.material = GHOST; spare.scale.setScalar(.0001); scene.add(spare);
+  try { if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 9000))]); else renderer.compile(scene, camera); } catch { /* it is prepared while playing */ }
+  requestAnimationFrame(t => {
+    last = t; draw(.016); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); scene.remove(spare);   // waits for the first picture
+    requestAnimationFrame(n => { last = n; frame(n); settled = n + 2500; $('fade').classList.remove('on'); });
+  });
+}
 function boot() {
   const old = store.get(FIRSTKEY); loadFamily(old?.v === 1 ? old : null); $('fade').innerHTML = icon('snow');
   if (!renderer) { S = fresh(); S.lang = F.lang; T = { ...TEXT[F.lang], ...TEXT[F.lang].on[0], ...FAMILY[F.lang] }; $('fade').classList.remove('on'); sheet(`<p>${T.noGl}</p>`, '', true); return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; SOUND.set(F.sound, F.sounds);
   begin(upgrade(store.get(kid().key))); controls(); saveF();
-  requestAnimationFrame(t => { last = t; frame(t); $('fade').classList.remove('on'); });
+  warmUp();
   if (F.kids.length > 1) askWho(); else if (!F.spoke && native !== 'en' && $('veil').hidden) askTongue();
 }
 // The first picture shows the loading sign; the work starts right after it.
