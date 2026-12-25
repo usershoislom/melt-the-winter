@@ -66,7 +66,7 @@ function hud() {
   set('dots', S.clean.join() + '/' + k, () => { $('dots').innerHTML = spots.map((_, i) => `<i class="${S.clean.includes(i) ? 'on' : ''}${i === k ? ' me' : ''}"></i>`).join(''); });
   const stuffed = full(), fill = stuffed ? 100 : Math.min(99, Math.floor(S.fill / cap() * 100));
   set('fill', fill, v => { $('ring').setAttribute('stroke-dasharray', `${v} 101`); $('packNum').textContent = v + '%'; $('pack').classList.toggle('full', stuffed); $('pack').setAttribute('aria-label', T.packed(v)); });
-  const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', shots[pk] ? pk : '', v => { if (v) $('packPic').src = shots[v]; });
+  const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('wish').style.visibility = $('mapBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
   set('home', stuffed && !S.won && $('veil').hidden, v => { $('homeBtn').hidden = !v; });
@@ -153,7 +153,7 @@ function map() {
     ${mark(hero.x, hero.z, '<circle r="10" fill="#fff"/><path d="M-7-7l3.500 2.500h7L7-7v7q-2 5.500-7 7-5-1.500-7-7z" fill="#ef7d2c"/>')}</svg></div>
     <div class="aims"><span class="${st[0] ? 'on' : ''}" role="img" aria-label="${T.starClear}">${icon('flag')}${Math.floor((1 - left()) * 100)}%</span><span class="${st[1] ? 'on' : ''}" role="img" aria-label="${T.starFind}">${icon('heart')}${LOOT.filter((l, i) => l[0] !== 'heat' && l[0] !== 'pile' && S.got.includes(i)).length}/${finds}</span><span class="${st[2] ? 'on' : ''}" role="img" aria-label="${T.starFix}">${icon('house')}${Object.keys(SITES).filter(b => S[b]).length}/1</span></div></div>
     <div class="cards isles">${ISLES.map((_, i) => { const shut = i > S.open && i !== S.isle, part = PARTS[i - 1]; return `<div class="card w${ISLES[i].w}${shut ? ' shut' : ''}${i === S.isle ? ' on' : ''}">${pic('isle.' + i)}<b>${i + 1}</b>${starRow(i)}${i === S.isle ? `<div class="best" role="img" aria-label="${T.here}">${icon('ok')}</div>` : shut ? `<div class="best needs" role="img" aria-label="${T.closed}: ${T.parts[part[0]]}">${icon('lock')}${pic('boat.' + part[0], 'mini')}</div>` : `<button class="price" data-act="sail" data-i="${i}" aria-label="${T.go2}: ${T.names[i]}">${icon('boat')}</button>`}</div>`; }).join('')}</div>`, 'wide');
-  $('sheet').setAttribute('aria-label', T.map); const c = $('mapCv').getContext('2d'), top = new Color(), low = new Color(), im = c.createImageData(m, m), cover = new Color(W.litter ? '#e07a2a' : W.high);
+  $('sheet').setAttribute('aria-label', T.map); const c = $('mapCv').getContext('2d'), top = new Color(), low = new Color(), im = c.createImageData(m, m), cover = new Color(W.high || '#e07a2a');
   for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const a = cellAt((x - m / 2) / k, (y - m / 2) / k), o = (y * m + x) * 4; if (!K[a]) continue; if (D[a]) top.copy(cover).multiplyScalar(.9 + (a % 7) * .02); else top.fromArray(TINTS3, a * 3); low.copy(top).convertLinearToSRGB(); im.data[o] = low.r * 255; im.data[o + 1] = low.g * 255; im.data[o + 2] = low.b * 255; im.data[o + 3] = 255; }
   c.putImageData(im, 0, 0);
 }
