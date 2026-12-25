@@ -1,7 +1,8 @@
 # Builds the iPhone and iPad app on GitHub's Mac, starts it in a simulator and keeps a screenshot. No Apple account needed.
 name: iPhone and iPad
-on: { workflow_dispatch: {}, push: { paths: ['ios/**', 'game/**', 'shell/**', 'build.py', '.github/workflows/ios.yml'] } }
-permissions: { contents: read }
+on: { workflow_dispatch: {}, push: { branches: [main], paths: ['ios/**', 'game/**', 'shell/**', 'build.py', '.github/workflows/ios.yml'] } }
+permissions: { contents: write }
+concurrency: { group: ios, cancel-in-progress: true }
 jobs:
   simulator:
     runs-on: macos-26
@@ -21,5 +22,8 @@ jobs:
             xcrun simctl launch "$id" com.meltwinter.game; sleep 25
             xcrun simctl io "$id" screenshot "shots/$kind.png"; xcrun simctl shutdown "$id"
           done
-      - uses: actions/upload-artifact@v5
-        with: { name: screenshots, path: shots }
+      - name: Keep the screenshots on the branch ios-screenshots
+        run: |
+          cd shots && git init -q -b ios-screenshots && git add . 
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Screenshots of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-screenshots

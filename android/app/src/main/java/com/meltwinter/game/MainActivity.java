@@ -132,7 +132,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void speak(String text, String lang, float rate) {
             runOnUiThread(() -> {
-                Runnable say = () -> { voice.setLanguage(Locale.forLanguageTag(lang)); voice.setSpeechRate(rate); voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "task"); };
+                // Without a voice for this language it stays silent: a wrong one would garble the words.
+                Runnable say = () -> { if (voice.setLanguage(Locale.forLanguageTag(lang)) < TextToSpeech.LANG_AVAILABLE) { Log.w("Melt", "no voice for " + lang); return; } voice.setSpeechRate(rate); voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "task"); };
                 if (ready) { say.run(); return; }
                 waiting = say;
                 if (voice == null) voice = new TextToSpeech(MainActivity.this, code -> runOnUiThread(() -> { ready = code == TextToSpeech.SUCCESS && voice != null; if (ready && waiting != null) waiting.run(); waiting = null; }));
