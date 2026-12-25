@@ -1,0 +1,25 @@
+# Builds the iPhone and iPad app on GitHub's Mac, starts it in a simulator and keeps a screenshot. No Apple account needed.
+name: iPhone and iPad
+on: { workflow_dispatch: {}, push: { paths: ['ios/**', 'game/**', 'shell/**', 'build.py', '.github/workflows/ios.yml'] } }
+permissions: { contents: read }
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 build.py
+      - run: brew install xcodegen && xcodegen --spec ios/project.yml
+      - run: xcodebuild -project ios/Melt.xcodeproj -scheme Melt -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath out CODE_SIGNING_ALLOWED=NO build
+      - name: Start on an iPhone and an iPad
+        run: |
+          mkdir shots
+          for kind in iPhone iPad; do
+            id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('$kind')))")
+            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id"
+            xcrun simctl install "$id" out/Build/Products/Debug-iphonesimulator/Melt.app
+            xcrun simctl launch "$id" com.meltwinter.game; sleep 25
+            xcrun simctl io "$id" screenshot "shots/$kind.png"; xcrun simctl shutdown "$id"
+          done
+      - uses: actions/upload-artifact@v5
+        with: { name: screenshots, path: shots }

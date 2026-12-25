@@ -1,0 +1,12 @@
+/tools/
+/web/
+/android/app/src/main/assets/game/
+/ios/Melt/game/
+/ios/Melt.xcodeproj/
+build/
+.gradle/
+local.properties
+keystore.properties
+*.jks
+/dist/
+__pycache__/

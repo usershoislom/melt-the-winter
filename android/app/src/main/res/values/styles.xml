@@ -1,0 +1,8 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Game" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/snow</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="30">always</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/snow</item>
+    </style>
+    <color name="snow">#B9D3E6</color>
+</resources>

@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas>
+<script src="/game/three.global.js"></script><script src="/game/kit.js"></script>
+<script>
+// Draws the icon from the game's own fox. part: 'full', 'front' (Android, see-through) or 'back' (Android).
+const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true;
+function draw(part, size, zoom = 1, y = 1.12) {
+  const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 100), key = new THREE.DirectionalLight('#ffffff', 2.8);
+  key.position.set(-4, 7, 8); s.add(new THREE.HemisphereLight('#ffffff', '#bcd6e6', 1.8), key);
+  r.setPixelRatio(1); r.setSize(size, size, false);
+  if (part !== 'front') {
+    s.background = new THREE.Color('#5cc3ee');
+    const hill = (x, y, z, k, col) => { const m = new THREE.Mesh(new THREE.SphereGeometry(k, 48, 32), new THREE.MeshStandardMaterial({ color: col, roughness: .9 })); m.position.set(x, y, z); s.add(m); };
+    hill(-4.6, -5.6, -6, 6.5, '#ffffff'); hill(5, -6.4, -5, 6.6, '#eaf4fb'); hill(0, -7.75, -1, 7.7, '#62bb4c');
+    const t = makePine(); t.position.set(1.45, -.25, -3.5); t.scale.setScalar(.6); s.add(t);
+  }
+  if (part !== 'back') { const f = makeFox(); f.rotation.y = -.28; f.traverse(o => { o.castShadow = o.receiveShadow = false; }); s.add(f); }
+  cam.position.set(0, y + .5, 7.2 / zoom); cam.lookAt(0, y, 0); r.render(s, cam);
+  return c.toDataURL('image/png').split(',')[1];
+}
+</script>

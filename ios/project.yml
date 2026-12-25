@@ -1,0 +1,24 @@
+# The Xcode project is made from this file with XcodeGen (on a Mac or on a build server): xcodegen --spec ios/project.yml
+name: Melt
+options: { bundleIdPrefix: com.meltwinter, deploymentTarget: { iOS: "16.4" }, developmentLanguage: en }
+settings:
+  base:
+    PRODUCT_BUNDLE_IDENTIFIER: com.meltwinter.game
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    INFOPLIST_FILE: Melt/Info.plist
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Melt:
+    type: application
+    platform: iOS
+    sources:
+      - path: Melt
+        excludes: [game]
+      - path: Melt/game
+        type: folder
+schemes:
+  Melt: { build: { targets: { Melt: all } }, run: { config: Debug }, archive: { config: Release } }
