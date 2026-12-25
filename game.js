@@ -7,7 +7,10 @@ const OWN = 30, MASTER = 50, FEVER = 14;
 let W = ISLES[0], SITES = W.sites, LOOT = W.loot, PRICE = W.price, PAY = W.pay;
 // What belongs to one island; everything else in the state goes with Pip.
 const freshIsle = () => ({ fill: 0, tool: 0, pack: 0, house: 0, mill: 0, light: 0, found: [], got: [], heat: 0, time: 0, work: 0, won: 0, half: 0, near: 0, snow: '', grain: 80, x: null, z: null, clean: [], bonus: 0 });
-const fresh = () => ({ v: 1, lang: (navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en', sound: true, isle: 0, open: 0, saves: [], coins: 0, met: [], quest: null, asked: 0, shopped: 0, boots: 0, look: 0, jobs: 0, caught: 0, goals: ['add20', 'groups', 'sub20'], own: [], reward: '', limit: 30, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, style: 'in', ...freshIsle() });
+const fresh = () => ({ v: 1, lang: 'en', spoke: 0, sound: true, isle: 0, open: 0, saves: [], coins: 0, met: [], quest: null, asked: 0, shopped: 0, boots: 0, look: 0, jobs: 0, caught: 0, goals: ['add20', 'groups', 'sub20'], own: [], reward: '', limit: 30, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, style: 'in', ...freshIsle() });
+// English comes first. A device set to another language we have gets one question about it, and the choice stays in the settings.
+const LANGS = { en: ['English', 'en-US'], es: ['Español', 'es-US'], fr: ['Français', 'fr-FR'], pt: ['Português', 'pt-BR'], ru: ['Русский', 'ru-RU'] };
+const native = (navigator.languages || [navigator.language || 'en']).map(l => l.slice(0, 2).toLowerCase()).find(l => LANGS[l]) || 'en';
 let S, T;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -446,7 +449,7 @@ function hud() {
   const q = S.quest; set('wish', q ? q.k + q.n + (q.over || '') + S.asked : '', () => { $('wish').hidden = !q; if (q) { $('wish').innerHTML = `<b>${T.wish[q.k]}</b><span>${q.over ? '✓' : `${q.n} / ${q.of}`}</span>`; $('wish').classList.toggle('done', !!q.over); } });
 }
 function labels() {
-  T = { ...TEXT[S.lang], ...TEXT[S.lang].on[S.isle] }; $('tankFill').setAttribute('fill', W.fill); document.documentElement.lang = S.lang; shown = { coins: S.coins }; $('coins').textContent = S.coins;
+  T = { ...TEXT[S.lang], ...TEXT[S.lang].on[S.isle] }; $('tankFill').setAttribute('fill', W.fill); document.documentElement.lang = S.lang; document.title = T.title; shown = { coins: S.coins }; $('coins').textContent = S.coins;
   $('shopBtn').textContent = T.shop; $('homeBtn').lastChild.textContent = T.toCamp; for (const [id, t] of [['mapBtn', T.map], ['bookBtn', T.album], ['menuBtn', T.menu], ['view', T.title]]) $(id).setAttribute('aria-label', t); hud();
 }
 function sheet(html, wide, fixed) {
@@ -520,13 +523,18 @@ function picture(t, help) {
 }
 // Learned skills come back only now and then.
 function pickGoal() { const open = S.goals.filter(k => !S.sk[k]?.done), done = S.goals.filter(k => S.sk[k]?.done); return !open.length ? S.goals[S.jobs % S.goals.length] : done.length && S.jobs % 4 === 3 ? done[S.jobs % done.length] : open[S.jobs % open.length]; }
+// Reading aloud needs a voice for the chosen language: a wrong one would garble the words. An app wrapper may bring its own
+// voice as window.meltSpeak(text, tag), with window.meltHush() to stop it.
 const voice = window.speechSynthesis;
-function hush() { try { voice?.cancel(); } catch { /* no voice */ } }
-function read(text) { hush(); try { const u = new SpeechSynthesisUtterance(text); u.lang = S.lang === 'ru' ? 'ru-RU' : 'en-US'; u.rate = .9; voice.speak(u); } catch { /* no voice */ } }
+const voices = () => { try { return voice ? voice.getVoices() : []; } catch { return []; } };
+function speaker() { const tag = LANGS[S.lang][1], own = voices().filter(v => v.lang.slice(0, 2).toLowerCase() === S.lang); return own.find(v => v.lang.replace('_', '-') === tag) || own[0]; }
+const canRead = () => !!window.meltSpeak || !!voice && (!voices().length || !!speaker());
+function hush() { try { window.meltHush?.(); voice?.cancel(); } catch { /* no voice */ } }
+function read(text) { hush(); try { if (window.meltSpeak) return void window.meltSpeak(text, LANGS[S.lang][1]); const u = new SpeechSynthesisUtterance(text), v = speaker(); u.lang = LANGS[S.lang][1]; if (v) u.voice = v; u.rate = .9; voice.speak(u); } catch { /* no voice */ } }
 function openJob() {
   const t = nextTask(S, pickGoal());
   job = { t, v: '', bad: 0, at: Date.now() };
-  sheet(`<h2>${T.barrel}</h2><div id="pic">${picture(t)}</div><div class="ask">${voice ? `<button class="round say" data-act="read" aria-label="${T.read}"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#14324a"/><path d="M22 11q4 5 0 10M25.500 7q7 9 0 18" fill="none" stroke="#14324a" stroke-width="3" stroke-linecap="round"/></svg></button>` : ''}<p class="q">${T.story[t.op](t.a, t.b)}</p><output id="ans"></output></div><p id="msg" aria-live="polite"></p>
+  sheet(`<h2>${T.barrel}</h2><div id="pic">${picture(t)}</div><div class="ask">${canRead() ? `<button class="round say" data-act="read" aria-label="${T.read}"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#14324a"/><path d="M22 11q4 5 0 10M25.500 7q7 9 0 18" fill="none" stroke="#14324a" stroke-width="3" stroke-linecap="round"/></svg></button>` : ''}<p class="q">${T.story[t.op](t.a, t.b)}</p><output id="ans"></output></div><p id="msg" aria-live="polite"></p>
     <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button data-act="key" data-i="${n}">${n}</button>`).join('')}<button class="del" data-act="del">${T.del}</button><button class="ok" id="ok" data-act="check" disabled>${T.ok}</button></div>`);
 }
 function key(n) { if (!job || job.done) return; job.v = n === '' ? job.v.slice(0, -1) : job.v.length < 3 ? String(+(job.v + n)) : job.v; $('ans').textContent = job.v; $('ok').disabled = !job.v; }
@@ -569,7 +577,10 @@ function album() {
   const total = ISLES.length * 9;
   sheet(`<h2>${T.album}</h2><p>${T.albumNote(S.met.length, total)}</p>${ISLES.map((w, i) => i > S.open && i !== S.isle ? '' : `<h3>${T.names[i]}</h3><div class="stickers">${[...w.loot.filter(l => l[0] in ANIMALS).map(l => [l[0], 'pet', l[0]]), ['g' + i, 'guest', 0], ...['house', 'mill', 'light'].map(b => [b + i, b, 0])].map(([id, kind, lv]) => { const on = S.met.includes(id), n = kind === 'pet' ? T.pets[lv] : kind === 'guest' ? T.guests[i] : TEXT[S.lang].on[i].tabs?.[kind] || TEXT[S.lang].tabs[kind]; return `<div class="${on ? 'on' : ''}"><img alt="" src="${portrait(kind, lv, i, !on)}"><b>${on ? n : '?'}</b></div>`; }).join('')}</div>`).join('')}`, true);
 }
-function menu() { sheet(`<h2>${T.menu}</h2><button class="soft" data-act="mute" aria-pressed="${S.sound}">${S.sound ? T.soundOn : T.soundOff}</button><button class="soft" data-act="lang">${T.lang}</button><button class="soft" data-act="grown">${T.grown}</button>`); }
+const tongues = () => `<div class="picks langs">${Object.keys(LANGS).map(k => `<button data-act="speak" data-k="${k}" lang="${k}" aria-pressed="${S.lang === k}"><b>${LANGS[k][0]}</b></button>`).join('')}</div>`;
+function askTongue() { S.spoke = 1; save(); page = 'ask'; sheet(`<h2>${T.langs} / <span lang="${native}">${TEXT[native].langs}</span></h2>${tongues()}`); }
+let page = '';
+function menu() { page = 'menu'; sheet(`<h2>${T.menu}</h2><button class="soft" data-act="mute" aria-pressed="${S.sound}">${S.sound ? T.soundOn : T.soundOff}</button><button class="soft" data-act="grown">${T.grown}</button><h3>${T.langs}</h3>${tongues()}`); }
 const ofIsle = s => Object.fromEntries(Object.keys(freshIsle()).map(k => [k, s[k]]));
 function sail(i) {
   if (i === S.isle) return;
@@ -604,6 +615,7 @@ function reportText() {
   return [T.title, `${T.days}: ${S.days.length}. ${T.solved}: ${S.jobs}`, ...SKILLS.filter(k => S.sk[k]?.solved).map(k => { const s = S.sk[k]; return `${T.skills[k]}: ${T.solved.toLowerCase()} ${s.solved}, ${T.first.toLowerCase()} ${pct(s.first / s.solved)}, ${s.done ? T.learned : `${s.planks}/8`}`; }), hardOnes().length ? `${T.hard}: ${hardOnes().join(';  ')}` : ''].filter(Boolean).join('\n');
 }
 function parents(keep) {
+  page = 'parents';
   const top = keep ? $('sheet').scrollTop : 0, rows = SKILLS.filter(k => S.sk[k]?.solved), spent = Math.round(S.day.s / 60), all = S.goals.every(k => S.sk[k]?.done);
   sheet(`<h2>${T.grown}</h2>
   <h3>${T.goals}</h3><p>${T.goalsNote}</p>${all ? `<p class="gift">${T.goalsDone}</p>` : ''}<div class="picks">${SKILLS.map(k => `<button data-act="goal" data-k="${k}" aria-pressed="${S.goals.includes(k)}"><b>${T.skills[k]}</b><span>${T.ages[k]}${S.sk[k]?.done ? `. ${T.learned}` : ''}</span></button>`).join('')}</div>
@@ -611,21 +623,21 @@ function parents(keep) {
   <h3>${T.own}</h3><p>${T.ownNote(OWN)}</p>${S.own.map((g, i) => `<div class="row own"><span>${esc(g.t)}</span>${g.last === dayKey() ? `<em>${T.confirmed}</em>` : `<button class="soft" data-act="ownYes" data-i="${i}">${T.yes}</button>`}<button class="soft" data-act="ownDel" data-i="${i}">${T.remove}</button></div>`).join('')}<form id="ownForm" class="row"><input id="ownIn" type="text" maxlength="60" autocomplete="off" placeholder="${T.ownPh}" aria-label="${T.ownPh}"><button class="soft">${T.add}</button></form>
   <h3>${T.limit}</h3><p>${T.limitNote}</p><div class="picks five">${[15, 20, 30, 45, 0].map(n => `<button data-act="limit" data-i="${n}" aria-pressed="${S.limit === n}"><b>${n ? T.mins(n) : T.nolimit}</b></button>`).join('')}</div><div class="row"><span class="grow">${T.spent(spent)}${S.day.extra ? ` ${T.extra(S.day.extra)}` : ''}</span>${S.limit ? `<button class="soft" data-act="more">${T.more}</button>` : ''}</div>
   <h3>${T.report}</h3>${rows.length ? `<div class="scroll"><table><thead><tr><th>${T.skill}</th><th>${T.solved}</th><th>${T.first}</th><th>${T.stars}</th></tr></thead><tbody>${rows.map(k => { const s = S.sk[k]; return `<tr><td>${T.skills[k]}</td><td>${s.solved}</td><td>${pct(s.first / s.solved)}</td><td>${s.done ? T.learned : `${s.planks} / 8`}</td></tr>`; }).join('')}</tbody></table></div><p>${T.starsNote}</p>${hardOnes().length ? `<p><b>${T.dinner}:</b> ${hardOnes().map(esc).join(';  ')}</p>` : ''}<p>${T.days}: ${S.days.length}</p><button class="soft" data-act="copy">${T.copy}</button><pre id="copyOut" hidden></pre>` : `<p>${T.noTasks}</p>`}
-  <h3>${T.langs}</h3><div class="picks">${[['en', 'English'], ['ru', 'Русский']].map(([k, n]) => `<button data-act="speak" data-k="${k}" aria-pressed="${S.lang === k}"><b>${n}</b></button>`).join('')}</div>
+  <h3>${T.langs}</h3>${tongues()}
   <h3>${T.tools}</h3>${S.open > ISLES.length - 2 ? '' : `<button class="soft" data-act="peek">${T.peek}</button>`}<button class="soft" data-act="reset">${T.reset}</button><p class="small">${T.store}</p>`, true);
   $('sheet').scrollTop = top;
 }
 let sure = false;
 const twice = (b, text) => { if (sure) { sure = false; return true; } sure = true; b.textContent = text; return false; };
 const ACT = {
-  close, check, del: () => key(''), key: d => { key(d.i); beep(660); }, buy: d => buy(d.k), read: () => read(document.querySelector('.ask .q').textContent), sail: d => sail(+d.i), grown: () => gate(() => parents()), mute: () => { S.sound = !S.sound; wakeSound(); save(); menu(); }, lang: () => { S.lang = S.lang === 'en' ? 'ru' : 'en'; labels(); save(); menu(); },
+  close, check, del: () => key(''), key: d => { key(d.i); beep(660); }, buy: d => buy(d.k), read: () => read(document.querySelector('.ask .q').textContent), sail: d => sail(+d.i), grown: () => gate(() => parents()), mute: () => { S.sound = !S.sound; wakeSound(); save(); menu(); },
   again: (d, b) => { if (!twice(b, T.sure)) return; close(); begin({ ...S, ...freshIsle() }); save(); },
   goal: d => { const on = S.goals.includes(d.k); if (on ? S.goals.length > 1 : S.goals.length < 3) S.goals = on ? S.goals.filter(k => k !== d.k) : [...S.goals, d.k]; else return toast(on ? T.oneGoal : T.threeGoals); save(); parents(true); },
   limit: d => { S.limit = +d.i; warned = false; save(); parents(true); }, more: () => { S.day.extra += 10 + Math.max(0, Math.ceil(-remain() / 60)); warned = false; save(); parents(true); },
   ownYes: d => { const g = S.own[+d.i]; g.last = dayKey(); S.coins += OWN; save(); parents(true); }, ownDel: d => { S.own.splice(+d.i, 1); save(); parents(true); },
-  speak: d => { S.lang = d.k; labels(); save(); parents(true); }, peek: () => { S.open = ISLES.length - 1; save(); map(); },
+  speak: d => { S.lang = d.k; S.spoke = 1; $('toast').className = 'off'; labels(); save(); if (page === 'ask') { close(); hello(); } else if (page === 'menu') menu(); else parents(true); }, peek: () => { S.open = ISLES.length - 1; save(); map(); },
   copy: async (d, b) => { const t = reportText(); try { await navigator.clipboard.writeText(t); b.textContent = T.copied; } catch { b.textContent = T.copyFail; const o = $('copyOut'); o.textContent = t; o.hidden = false; } },
-  reset: (d, b) => { if (!twice(b, T.resetSure)) return; const keep = { lang: S.lang, sound: S.sound }; bedtime = false; begin({ ...fresh(), ...keep }); save(); close(); }
+  reset: (d, b) => { if (!twice(b, T.resetSure)) return; const keep = { lang: S.lang, spoke: 1, sound: S.sound }; bedtime = false; begin({ ...fresh(), ...keep }); save(); close(); }
 };
 
 // Saving: the snow is packed to one byte a cell. Older saves used 80 steps a metre.
@@ -634,16 +646,17 @@ const bytes = new Uint8Array(V * V);
 function pack() { for (let i = 0; i < D.length; i++) bytes[i] = D[i] ? clamp(Math.round(D[i] * GRAIN), 1, 255) : 0; let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
 const state = () => ({ ...S, grain: GRAIN, snow: S.won ? '' : pack(), x: hero.x, z: hero.z });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch { /* play without saving */ } }
+const hello = () => S.won ? toast(T.win) : toast(matchMedia('(pointer:fine)').matches ? T.startKeys : T.start, 7000);
 function begin(s) {
   S = s; newDay(); if (built !== S.isle) buildWorld(S.isle); layFreshSnow(); volume0 = sumZones(zoneFull);
   if (S.won) D.fill(0); else if (S.snow) { const b = atob(S.snow); for (let i = 0; i < D.length; i++) D[i] = b.charCodeAt(i) / S.grain; }
   volume = Math.min(volume0, sumZones(zoneLeft)); sweeps = []; homeward = false; flow = 0;
   // Older saves know nothing about meadows: the ones that are already clear get their flag quietly.
-  spots.forEach((_, k) => { if (S.won || zoneLeft[k] < zoneFull[k] * .01) { if (!S.clean.includes(k)) S.clean.push(k); } }); S.clean = S.clean.filter(k => S.won || zoneLeft[k] < zoneFull[k] * .08); flags.forEach((f, k) => { f.visible = S.clean.includes(k); });
+  spots.forEach((_, k) => { if (S.won || zoneLeft[k] < zoneFull[k] * .01) { if (!S.clean.includes(k)) S.clean.push(k); } }); S.clean = S.clean.filter(k => S.won || zoneLeft[k] < zoneFull[k] * .1); flags.forEach((f, k) => { f.visible = S.clean.includes(k); });
   if (S.won) S.open = Math.min(ISLES.length - 1, Math.max(S.open, S.isle + 1)); S.got.forEach(i => { if (LOOT[i]?.[0] in ANIMALS) meet(LOOT[i][0]); }); for (const k in SITES) if (S[k]) meet(k + S.isle); hero.x = s.x ?? CAMP.x; hero.z = s.z ?? CAMP.z + 2.4; hero.a = 0; finale = 0; show = null; eyeSet = false; campLatch = boatLatch = true; bedtime = warned = false; jump = 0; if (guest) { world.remove(guest.m); guest = null; } guestIn = 55; wasFull = S.fill >= TANK[S.pack];
   shape(snow, snowTop, paintSnow); layLoot(); Object.keys(SITES).forEach(dressBuild); dressFox();
   pines.forEach(t => { if (t.cap) { t.cap.visible = true; t.cap.scale.setScalar(1); } }); plants.forEach(t => { if (t.tree) { t.grow = 0; t.scale.setScalar(.001); } }); beds.forEach(m => m.spots.forEach(f => { f.g = 0; })); plantBeds(0, true);
-  dropLitter(); if (!S.quest || S.quest.over || S.quest.isle !== S.isle) nextWish(); labels(); if (S.won) toast(T.win); else toast(matchMedia('(pointer:fine)').matches ? T.startKeys : T.start, 7000);
+  dropLitter(); if (!S.quest || S.quest.over || S.quest.isle !== S.isle) nextWish(); labels(); hello();
   if (remain() <= 0) evening();
 }
 
@@ -668,7 +681,9 @@ function boot(savedState) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
   // Saves from the one-island version become the snowy island.
   if (s?.v === 1) { if (s.work === undefined) { s.work = s.jobs; s.open = s.won; } s.saves ||= []; }
-  begin({ ...fresh(), ...(s?.v === 1 ? s : {}) });
+  // Before the language could be chosen, the device chose it: such a save starts in English and asks.
+  if (s?.v === 1 && !s.spoke) s.lang = 'en';
+  begin({ ...fresh(), ...(s?.v === 1 ? s : {}) }); if (!S.spoke && native !== 'en' && $('veil').hidden) askTongue();
   window.claude?.hot?.snapshot?.(state);
   const view = $('view');
   view.addEventListener('pointerdown', e => { wakeSound(); view.setPointerCapture(e.pointerId); stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('stick').hidden = false; $('stick').style.left = e.clientX + 'px'; $('stick').style.top = e.clientY + 'px'; $('stick').firstChild.style.transform = ''; });

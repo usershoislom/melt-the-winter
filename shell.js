@@ -41,10 +41,7 @@
   }
 
   // Reading a task aloud: the web page inside an Android app has no voice of its own.
-  if (android && !window.speechSynthesis) {
-    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.lang = 'en-US'; this.rate = 1; } };
-    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: u => android.speak(String(u.text), u.lang, +u.rate || 1), cancel: () => android.hush(), getVoices: () => [] } });
-  }
+  if (android) { window.meltSpeak = (text, tag) => android.speak(String(text), tag, .9); window.meltHush = () => android.hush(); }
 
   // iPhone and iPad: a light tap instead of vibration, copying, and no zoom by pinching.
   if (ios) {

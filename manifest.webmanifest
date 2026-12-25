@@ -1,20 +1,40 @@
 {
   "id": "./",
-  "name": "Растопи зиму",
-  "short_name": "Растопи зиму",
-  "description": "Лисёнок Пип расчищает острова от снега, а топливо даёт короткая задачка по математике. Для детей 6–8 лет.",
-  "lang": "ru",
+  "name": "Melt the Winter",
+  "short_name": "Melt the Winter",
+  "description": "Pip the fox clears four islands of snow, leaves, sand and moon dust, and a short math job pays for every load. For ages 6 to 8.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "orientation": "any",
   "background_color": "#b9d3e6",
   "theme_color": "#b9d3e6",
-  "categories": ["games", "education", "kids"],
+  "categories": [
+    "games",
+    "education",
+    "kids"
+  ],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
