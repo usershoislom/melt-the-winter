@@ -56,7 +56,7 @@ function did(k) {
   if (q.n >= q.of) { q.over = 1; setTimeout(() => { if (S.quest !== q) return; earn(WISHPRIZE); toast('star', WISHPRIZE, T.wishDone(WISHPRIZE)); fly(hero, 5); fox.spin = .5; nextWish(); hud(); save(); }, 1900); }
   hud();
 }
-const paidRate = () => 1 + WEAR_PAY * S.closet.length + .25 * S.house, chestPay = lock => CHESTPRIZE * (lock ? 2 : 1);
+const paidRate = () => 1 + .25 * S.house, chestPay = lock => CHESTPRIZE * (lock ? 2 : 1);
 const worth = () => S.tut < 3 ? Math.max(PRICE.tool[0] - S.coins, PAY[0]) : Math.max(1, Math.round(PAY[S.pack] * Math.min(1, S.fill / TANK[S.pack]) * paidRate())) + mateCoins();
 
 // One step of the world.
@@ -68,9 +68,9 @@ function step(dt) {
   if (!S.won) S.time += dt;
   let ix = input.x + (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), iz = input.z + (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0), il = Math.hypot(ix, iz);
   // The campfire button lets Pip run home by himself.
-  if (il > .08) homeward = false; else if (homeward) { const hx = CAMP.x - hero.x, hz = CAMP.z + 2.2 - hero.z, h = Math.hypot(hx, hz); if (h < .6) homeward = false; else { ix = hx / h; iz = hz / h; il = 1; } }
+  if (il > .08) homeward = false, errand = null; const led = il > .08; if (!led && errand) { const m = decor[errand.k], hx = m ? m.position.x - hero.x : 0, hz = m ? m.position.z - hero.z : 0, h = Math.hypot(hx, hz); if (!m || (errand.t += dt) > 9) errand = null; else if (h < (errand.k === 'trampoline' ? .4 : PLAY[errand.k].reach - .1)) { if (errand.k !== 'trampoline') startPlay(errand.k); errand = null; } else { ix = hx / h; iz = hz / h; il = 1; } } else if (!led && homeward) { const hx = CAMP.x - hero.x, hz = CAMP.z + 2.2 - hero.z, h = Math.hypot(hx, hz); if (h < .6) homeward = false; else { ix = hx / h; iz = hz / h; il = 1; } }
   if (il > 1) { ix /= il; iz /= il; }
-  if (finale > 0 && finale < 4.5) ix = iz = il = 0;
+  if (finale > 0 && finale < 4.5) ix = iz = il = 0; stepPlay(dt, il > .08); if (play) ix = iz = il = 0;
   const stuffed = full(), sink = depth(hero.x, hero.z), sp = BOOTS[S.boots] * (1 - (stuffed ? .42 : .55) * clamp(sink / .8)) * Math.min(1, il);
   if (il > .08) {
     idle = 0; const want = Math.atan2(ix, iz); let da = want - hero.a; da = Math.atan2(Math.sin(da), Math.cos(da)); hero.a += da * Math.min(1, dt * 12);
@@ -97,7 +97,7 @@ function step(dt) {
   // Finds
   for (const l of loot) if (!l.free) { const d = Math.hypot(hero.x - l.x, hero.z - l.z); if (d > 4) l.near = false; if ((l.kind === 'pile' ? !stuffed : depth(l.x, l.z) < .25) && d < (l.kind === 'pile' ? 2.5 : 2.1)) { if (!l.lock) take(l); else if (!l.near) { l.near = true; openJob({ chest: l }); return; } } }
   if (jump > 0) jump = Math.max(0, jump - dt * 1.5);
-  for (const k in decor) { const m = decor[k], d = Math.hypot(hero.x - m.position.x, hero.z - m.position.z); if (k === 'trampoline') { if (d < 1.1 && jump <= 0) { jump = 1; m.pop = .6; SOUND.play('jump', { gain: .7 }); } } else if (k !== 'flowers' && k !== 'lamp' && d < 1.25 && d > 0) { hero.x = m.position.x + (hero.x - m.position.x) / d * 1.25; hero.z = m.position.z + (hero.z - m.position.z) / d * 1.25; } }
+  for (const k in decor) { const m = decor[k], d = Math.hypot(hero.x - m.position.x, hero.z - m.position.z); if (k === 'trampoline') { if (d > 1.6) m.n = 0; else if (d < 1.1 && jump <= 0) { m.n = (m.n || 0) + 1; hero.boost = Math.min(2, 1 + m.n * .2); if (m.n % 3 === 0) fox.spin = .55; jump = 1; m.pop = .6; SOUND.play('jump', { gain: Math.max(.25, .7 - m.n * .08), rate: Math.min(1.4, 1 + m.n * .05) }); } } else if (k !== 'flowers' && k !== 'lamp' && !play && d < 1.25 && d > 0) { hero.x = m.position.x + (hero.x - m.position.x) / d * 1.25; hero.z = m.position.z + (hero.z - m.position.z) / d * 1.25; } }
   moveGuest(dt); moveSurprises(dt, got > 0); moveCoins(dt);
   for (const k in SITES) if (!S.found.includes(k) && Math.hypot(hero.x - SITES[k][0], hero.z - SITES[k][1]) < 4.6) { S.found.push(k); toast(W.looks[k], 0, T.found[k], 3200); SOUND.play('surprise'); }
   // The campfire: a task empties the backpack. Pip who rests here roasts a marshmallow and warms up.
@@ -107,14 +107,14 @@ function step(dt) {
   // The grown-up fox gives tasks one after another; after closing the window Pip has to walk away first.
   if (S.won && (!finale || finale > 6)) { callElder(); const near = Math.hypot(hero.x - ELDER[0], hero.z - ELDER[1]); if (near > 3.6) elderLatch = false; else if (near < 2.3 && !elderLatch && elder.t > 2.6) { elderLatch = true; elder.hop = 1; SOUND.voice('elder', .7); openJob({ elder: true }); return; } }
   // The boat: a new part for a new island.
-  const pier = (S.won || S.open) && Math.hypot(hero.x - BOATX, hero.z - boatZ) < 4.4; if (!pier) boatLatch = false; else if (!boatLatch && (!finale || finale > 5)) { boatLatch = true; harbour(); return; }
+  const off = Math.hypot(hero.x - BOATX, hero.z - boatZ), pier = (S.won || S.open) && off < 4.4; if (!pier) boatLatch = false; else if (!boatLatch && (S.won || off < 3 && idle > .4) && (!finale || finale > 5)) { boatLatch = true; harbour(); return; }
   // The end of the day comes at the campfire, or a little later wherever Pip is.
   const rest = remain(); if (rest < 120 && !warned) { warned = true; toast('moon', 0, T.soon, 5000); }
   if (rest <= 0 && (!finale || finale > 9) && $('veil').hidden && (home || rest < -60)) evening();
   // Milestones
   const p = left(); runSweeps(dt); const clear = S.won ? 0 : checkZones();
   if (p < .5 && !S.half) { S.half = 1; toast('sun', 0, T.half); SOUND.play('meadow'); }
-  if (clear === spots.length && !sweeps.length && !S.won) { S.won = 1; S.quest = null; S.clean = spots.map((_, k) => k); flags.forEach(f => { f.visible = true; }); finale = .001; for (let a = 0; a < TILES; a++) if (D[a]) cut(a, 9); zoneLeft.fill(0); leftTiles = 0; SOUND.play('win'); S.fill = 0; mates.forEach(m => { m.fill = 0; }); save(); }
+  if (clear === spots.length && !sweeps.length && !S.won) { S.won = 1; S.quest = null; S.clean = spots.map((_, k) => k); flags.forEach(f => { f.visible = true; }); finale = .001; for (let a = 0; a < TILES; a++) if (D[a]) cut(a, 9); zoneLeft.fill(0); leftTiles = 0; SOUND.play('win'); S.fill = 0; mates.forEach(m => { m.fill = m.sum = 0; }); save(); }
   if (finale) { const f = finale; finale += dt; if (finale < 8 && Math.floor(f * 3) !== Math.floor(finale * 3)) burst(hero.x + (Math.random() - .5) * 14, hero.z + (Math.random() - .5) * 10, [C.red, C.sun, C.blue, C.pink, C.white], 20, 4); if (f < 4.5 && finale >= 4.5) winSheet(); }
 }
 // Pip pushes into the snow with a full backpack: the backpack and the way home show why nothing melts.
@@ -142,7 +142,7 @@ function take(l) {
 // The load goes into the kettle over the fire: it boils, steams, and coins jump out of it.
 const KETTLE = () => new Vector3(CAMP.x, ground(CAMP.x, CAMP.z) + 1.3, CAMP.z);
 function cook(n) {
-  steam = 3.2; const from = [toPack(), ...mates.filter(m => m.fill > 1).map(m => new Vector3(m.x, m.y + .8, m.z))]; for (let i = 0; i < 26; i++) bit(W.litter ? pick(LEAF) : i % 3 ? W.high : W.low, .11, from[i % from.length], new Vector3((Math.random() - .5) * 3, 5 + Math.random() * 2, (Math.random() - .5) * 3), KETTLE, .5 + Math.random() * .5);
+  steam = 3.2; const from = [toPack(), ...mates.filter(m => m.sit).map(m => new Vector3(m.x, m.y + .8, m.z))]; for (let i = 0; i < 26; i++) bit(W.litter ? pick(LEAF) : i % 3 ? W.high : W.low, .11, from[i % from.length], new Vector3((Math.random() - .5) * 3, 5 + Math.random() * 2, (Math.random() - .5) * 3), KETTLE, .5 + Math.random() * .5);
   setTimeout(() => { SOUND.play('sizzle', { gain: .6 }); for (let i = 0; i < Math.min(22, 6 + n); i++) bit(C.gold, .19, KETTLE(), spray(), toPack, .9 + Math.random() * .6); setTimeout(() => SOUND.play('coin'), 500); }, 750);
 }
 function pokeFire() { steam = Math.max(steam, .8); SOUND.play('sizzle', { gain: .45 }); const k = KETTLE(); for (let i = 0; i < 26; i++) bit(i % 3 ? '#ffa52e' : '#ffe27a', .05 + Math.random() * .04, new Vector3(k.x, k.y - .8, k.z), new Vector3((Math.random() - .5) * 4, 5 + Math.random() * 5, (Math.random() - .5) * 4), null, .9); }
@@ -152,7 +152,7 @@ function solved() {
   SOUND.play('right'); buzz(20); if (won && learned(S).length > had) S.coins += MASTER;
   if (job.elder) { S.jobs++; S.day.jobs++; earn(n); const done = job.done + 1; if (won) { close(); skillWon(t.k); } else openJob({ elder: true, done }); hud(); save(); return; }
   if (chest) { S.puzzles++; close(); take(chest); } else {
-    S.jobs++; S.work++; S.day.jobs++; earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { m.fill = 0; m.wait = 0; if (m.sit) m.hop = 1; }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); did('job'); fox.spin = .5; toast('coin', n, T.earned(n)); homeward = false;
+    S.jobs++; S.work++; S.day.jobs++; earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); did('job'); fox.spin = .5; toast('coin', n, T.earned(n)); homeward = false;
   }
   if (won) { burst(hero.x, hero.z, [C.sun, C.red, C.white, C.blue], 60, 2); SOUND.play('win'); skillWon(t.k); }
   hud(); save();
@@ -166,13 +166,13 @@ const rings = Array.from({ length: 3 }, () => glow(new THREE.TorusGeometry(1, .0
 function draw(dt) {
   const p = smooth(1 - left()), wide = $('app').clientWidth, H = $('app').clientHeight; ART.time.value = clock;
   const c = cellAt(hero.x, hero.z), base = G[c]; hero.y = eyeSet ? mix(hero.y, base + Math.max(0, D[c] - .45) * .9, Math.min(1, dt * 11)) : base;
-  fox.position.set(hero.x, hero.y + Math.sin(jump * Math.PI) * 1.9, hero.z); fox.rotation.y = hero.a;
-  const run = clamp(hero.v / 5), ph = clock * (7 + S.boots * 1.6), blink = clock % 3.7 < .13, rest = roast > 0; sitting = mix(sitting, rest ? 1 : 0, Math.min(1, dt * 6));
+  fox.position.set(hero.x, hero.y + Math.sin(jump * Math.PI) * 1.9 * (hero.boost || 1), hero.z); fox.rotation.set(0, hero.a, 0); if (jump <= 0) hero.boost = 1;
+  const run = clamp(hero.v / 5), ph = clock * (7 + S.boots * 1.6), blink = clock % 3.7 < .13, rest = roast > 0; sitting = mix(sitting, rest || play && PLAY[play.k].pose?.(play.m, play.t, play).sit ? 1 : 0, Math.min(1, dt * 6));
   if (rest) hero.a = d2(hero.a, Math.atan2(CAMP.x - hero.x, CAMP.z - hero.z), dt * 5); marsh.visible = rest; if (rest) { if (marsh.parent !== fox.hand) fox.hand.add(marsh); marsh.position.set(0, .1, .1); marsh.rotation.x = -.25 + Math.sin(clock * 2) * .08; }
   if (fox.spin > 0) { fox.spin = Math.max(0, fox.spin - dt); fox.rotation.y += fox.spin * 9; } fox.lid.visible = blink; if (fox.no > 0) { fox.no = Math.max(0, fox.no - dt); fox.head.rotation.y = Math.sin(fox.no * 16) * .5 * fox.no; }
-  fox.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * .9 * run - 1.35 * sitting; }); fox.arms[0].rotation.x = -.15 + Math.sin(ph) * .7 * run; fox.body.position.y = Math.abs(Math.sin(ph)) * .13 * run + Math.sin(clock * 2.4) * .012 - .22 * sitting; fox.body.rotation.x = .1 * run; fox.tail.rotation.y = Math.sin(clock * 3 + ph * .3) * .35; fox.head.rotation.z = Math.sin(clock * 1.7) * .05;
+  fox.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * .9 * run - 1.35 * sitting; }); fox.arms[0].rotation.x = -.15 + Math.sin(ph) * .7 * run; fox.body.position.y = Math.abs(Math.sin(ph)) * .13 * run + Math.sin(clock * 2.4) * .012 - .22 * sitting; fox.body.rotation.x = .1 * run; fox.tail.rotation.y = Math.sin(clock * 3 + ph * .3) * .35; fox.head.rotation.z = Math.sin(clock * 1.7) * .05; drawPlay(dt); drawHint();
   // A tool that rests is dim.
-  const awake = full() && !S.won ? .35 : 1; fox.hand.children.forEach(m => { if (m === marsh) return; m.visible = !rest; if (m.flick) m.scale.set(m.flick * awake * (1 + meltGlow * .15), m.flick * awake * (1 + Math.sin(clock * 17) * .1 + meltGlow * .45), m.flick * awake * (1 + meltGlow * .15)); if (m.twirl) m.rotation.y = clock * 9 * awake; }); fox.hand.rotation.y = !W.w ? 0 : Math.sin(clock * 11) * .5 * meltGlow;
+  const awake = full() && !S.won ? .35 : 1; fox.hand.children.forEach(m => { if (m === marsh) return; m.visible = !rest && !play; if (m.flick) m.scale.set(m.flick * awake * (1 + meltGlow * .15), m.flick * awake * (1 + Math.sin(clock * 17) * .1 + meltGlow * .45), m.flick * awake * (1 + meltGlow * .15)); if (m.twirl) m.rotation.y = clock * 9 * awake; }); fox.hand.rotation.y = !W.w ? 0 : Math.sin(clock * 11) * .5 * meltGlow;
   // The fire grows with every load of this island, and flares up under a new one.
   if (steam > 0) { steam = Math.max(0, steam - dt); if (Math.random() < dt * 9) { const k = KETTLE(); puff(W.steam, .4, k.x + (Math.random() - .5) * .3, k.y, k.z, 0, 1.6, 0, 1.4); } } const blaze = .34 * (1 + Math.min(.45, S.work * .03) + Math.min(1, steam) * .35);
   camp0.fire.scale.set(blaze * 1.1, blaze * .8 * (1 + Math.sin(clock * 13) * .12), blaze); camp0.fire.rotation.y = clock * .7; camp0.soup.position.y = 1.2 + (steam > 0 ? Math.sin(clock * 20) * .015 : 0);
@@ -188,7 +188,7 @@ function draw(dt) {
   if (guest) { const y = Math.abs(Math.sin(clock * 7)); guest.m.position.set(guest.x, ground(guest.x, guest.z) + depth(guest.x, guest.z) * .8 + y * .7, guest.z); guest.m.rotation.y = d2(guest.m.rotation.y, guest.a, dt * 9); guest.m.scale.set(1.15 - y * .1, 1 + y * .18, 1.15 - y * .1); }
   if (gift) { const s = smooth(gift.t * 2.5), hop = Math.abs(Math.sin(clock * 5)) * .3; gift.m.scale.set(1.5 * s * (1 - hop * .2), 1.5 * s * (1 + hop * .3), 1.5 * s * (1 - hop * .2)); gift.m.position.y = ground(gift.x, gift.z) + depth(gift.x, gift.z) + hop; gift.m.rotation.z = Math.sin(clock * 23) * .07; gift.m.rotation.y = clock; gift.m.lid.rotation.x = -.25 * hop * 3; giftBeam.visible = true; giftBeam.position.set(gift.x, gift.m.position.y + 4.6, gift.z); giftBeam.material.opacity = .24 + Math.sin(clock * 6) * .08; } else giftBeam.visible = false;
   if (prize) { prize.t += dt; prize.m.position.set(hero.x, fox.position.y + 2.9 + Math.sin(clock * 3) * .08, hero.z); prize.m.scale.setScalar(1.3 * smooth(prize.t * 3) * smooth((2.8 - prize.t) * 3)); prize.m.rotation.y = clock * 2.4; if (prize.t > 2.8) { scene.remove(prize.m); prize = null; } }
-  for (const k in decor) { const m = decor[k]; if (m.pop > 0) { m.pop = Math.max(0, m.pop - dt); m.scale.set(1.1 * (1 + Math.sin(m.pop * 16) * m.pop * .22), 1.1 * (1 - Math.sin(m.pop * 16) * m.pop * .3), 1.1 * (1 + Math.sin(m.pop * 16) * m.pop * .22)); } if (m.sway) m.sway.rotation.x = Math.sin(clock * 2.2) * (Math.hypot(hero.x - m.position.x, hero.z - m.position.z) < 4 ? .55 : .12); }
+  for (const k in decor) { const m = decor[k]; if (m.pop > 0) { m.pop = Math.max(0, m.pop - dt); m.scale.set(1.1 * (1 + Math.sin(m.pop * 16) * m.pop * .22), 1.1 * (1 - Math.sin(m.pop * 16) * m.pop * .3), 1.1 * (1 + Math.sin(m.pop * 16) * m.pop * .22)); } if (m.sway) m.sway.rotation.x = m.angle ?? Math.sin(clock * 2.2) * (Math.hypot(hero.x - m.position.x, hero.z - m.position.z) < 4 ? .55 : .12); }
   boat.position.y = -.1 + Math.sin(clock * 1.4) * .08; boat.rotation.z = Math.sin(clock * 1.1) * .05; if (boat.pop > 0) { boat.pop = Math.max(0, boat.pop - dt); } boat.scale.setScalar(1.15 * (1 + Math.sin((boat.pop || 0) * 12) * (boat.pop || 0) * .2));
   for (const l of loot) { if (l.kind === 'chest' && l.open) { l.open = Math.min(3, l.open + dt); l.body.lid.rotation.x = -1.9 * smooth(l.open * 3); if (l.open > 2) l.m.scale.setScalar(Math.max(.001, 3 - l.open)); } else if (l.kind === 'heat') l.body.rotation.y = clock; if (l.pet) { const n = cellAt(l.x, l.z); l.y = mix(l.y ?? G[n], G[n] + (l.free ? Math.max(0, D[n] - .3) : 0), Math.min(1, dt * 9)); l.m.position.set(l.x, l.y + (l.free && l.go ? Math.abs(Math.sin(clock * 9 + l.id)) * .2 : 0) + Math.sin((l.hop || 0) * Math.PI) * .8, l.z); } }
   if (S.mill) builds.mill.spin.rotation[W.axis] -= dt * (W.w ? .9 : 1.6); if (S.light && !W.mover) builds.light.beam.rotation.y = clock * .5 - builds.light.rotation.y;
@@ -205,14 +205,16 @@ function draw(dt) {
   const asp = wide / H, far = ((asp < .75 ? 22 : 16.5) + S.tool * .9) * S.zoom; let tx = hero.x, tz = hero.z, ty = hero.y, dist = far, ang = 0, pitch = mix(.5, .83, clamp((S.zoom - .3) / .7));
   if (view) { view.t -= dt; tx = view.x; tz = view.z; ty = ground(tx, tz); dist = far * .8; if (view.t <= 0) view = null; }
   if (finale && !view) { dist = far * (finale > 9 ? 1 : 1.35); ang = calm ? 0 : Math.sin(finale * .25) * .5; if (finale <= 9) pitch = .17; else ang = 0; }
+  if (play && !view) { tx = play.m.position.x; tz = play.m.position.z; }
+  if (lookout > .01) { dist *= 1 + lookout * .75; ty += lookout; }
   ty = Math.max(0, ty); aim.lerp(v1.set(tx, ty + 1, tz - .6 * S.zoom), eyeSet ? Math.min(1, dt * 5) : 1);
   v2.set(tx + Math.sin(ang) * Math.cos(pitch) * dist, ty + 1 + Math.sin(pitch) * dist, tz + Math.cos(ang) * Math.cos(pitch) * dist);
   eye.lerp(v2, eyeSet ? Math.min(1, dt * 5) : 1); eyeSet = true; camera.position.copy(eye); camera.lookAt(aim);
   ending.visible = finale > 0 && finale < 10; if (ending.visible) { const t = smooth(finale / 4), bow = W.w === 1; ending.position.set(hero.x - Math.sin(ang) * 46, bow ? mix(-19, -4, t) : mix(-16, 13, t), hero.z - Math.cos(ang) * 46); ending.rotation[W.w ? 'y' : 'z'] = bow || W.w === 2 ? ang : clock * .2; }
   sun.position.set(hero.x - 13, 24, hero.z + 10); sun.target.position.set(hero.x, 0, hero.z);
-  if (draw.w !== wide || draw.h !== H || draw.q !== quality) { draw.w = wide; draw.h = H; draw.q = quality; camera.aspect = asp; camera.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality)); renderer.setSize(wide, H, false); }
-  detail(); fillPics($('veil').hidden ? 1 : 4); renderer.render(scene, camera);
+  fitScreen(wide, H); drawMini(); detail(); fillPics($('veil').hidden ? 1 : 4); renderer.render(scene, camera);
 }
+function fitScreen(wide, H) { if (draw.w === wide && draw.h === H && draw.q === quality) return; draw.w = wide; draw.h = H; draw.q = quality; camera.aspect = wide / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality)); renderer.setSize(wide, H, false); }
 // Figures that are small on the screen are drawn with fewer triangles, on slow phones sooner.
 let rich = [], richAt = -9, shade = false;
 function detail() {
@@ -238,11 +240,12 @@ function pointAt() {
 
 const ofIsle = s => Object.fromEntries(Object.keys(freshIsle()).map(k => [k, s[k]]));
 // The next island. Coins, clothes, boots, helpers and finds sail along; every world has its own tools, shared by its three islands.
-function sail(i) {
+// byBoat: the boat has just come from the sea.
+function sail(i, byBoat) {
   if (i === S.isle) return; $('veil').hidden = true; $('sheet').innerHTML = ''; $('fade').classList.add('on'); SOUND.play('button');
   setTimeout(() => {
     const saves = S.saves.slice(), sets = S.sets.slice(), { pc, ...next } = S.saves[i] || {}, w = ISLES[i].w; saves[i] = null; saves[S.isle] = { ...ofIsle(state()), pc: Math.round(100 - left() * 100) }; sets[W.w] = [S.tool, S.pack];
-    const [tool, pack] = sets[w] || [0, 0]; begin({ ...S, ...freshIsle(), ...next, saves, sets, tool, pack, isle: i }); save(); $('fade').classList.remove('on');
+    const [tool, pack] = sets[w] || [0, 0]; begin({ ...S, ...freshIsle(), ...next, saves, sets, tool, pack, isle: i }, byBoat); if (sail3.on) closeSea(); save(); $('fade').classList.remove('on');
   }, calm ? 0 : 420);
 }
 // The day: minutes count only while the game is open and seen.
@@ -262,10 +265,10 @@ function save() { store.set(kid().key, state()); }
 // Brings a save from an earlier version to the present one. The first game had four big islands: each became the first of three.
 // What was learned, found and bought stays; an unfinished island starts again; coins are worth five times more now.
 function upgrade(s, age = 7) {
-  if (s?.v === 2) return s; if (s?.v !== 1) return {}; s = { ...s };
+  if (s?.v === 2) { if (!s.lay) { s.lay = 2; for (const o of [s, ...s.saves]) if (o?.snow || o && !o.won) o.redo = 1; } return s; } if (s?.v !== 1) return {}; s = { ...s };
   if (s.work === undefined && s.jobs !== undefined && !s.saves) { s.work = s.jobs; s.open = s.won; }
   if (!s.closet) { s.closet = ['scarf', 'hat', 'cape', 'pumpkin', 'helmet'].slice(0, s.look || 0); s.wear = {}; s.closet.forEach(k => { s.wear[WEAR[k][0]] = k; }); s.tut = s.jobs ? 9 : 0; }
-  const n = { v: 2 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk']) if (s[k] !== undefined) n[k] = s[k];
+  const n = { v: 2, lay: 2 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk']) if (s[k] !== undefined) n[k] = s[k];
   for (const k in n.sk || {}) if (!MAKE[k]) delete n.sk[k]; if (n.tut > 2) n.tut = 9; n.coins = Math.ceil((s.coins || 0) / 5); n.isle = (s.isle || 0) * 3; n.open = n.boat = Math.max(0, ...[s.open || 0, s.isle || 0]) * 3; n.saves = []; n.sets = [];
   const done = i => ({ ...freshIsle(), won: 1, got: ISLES[i * 3].loot.map((_, k) => k), found: Object.keys(ISLES[i * 3].sites), [ISLES[i * 3].build]: 1, pc: 100 });
   [0, 1, 2, 3].forEach(i => { const o = i === (s.isle || 0) ? s : s.saves?.[i]; if (!o) return; n.sets[i] = [Math.min(4, o.tool || 0), Math.min(4, o.pack || 0)]; if (o.won) { if (i === (s.isle || 0)) Object.assign(n, done(i)); else n.saves[i * 3] = done(i); } });
@@ -274,13 +277,15 @@ function upgrade(s, age = 7) {
 }
 const OLD_GOALS = { 4: 'add10,pattern,shadow', 5: 'add10,pattern,shadow', 6: 'add10,compare,pattern,odd', 7: 'add20,sub20,row,pattern', 8: 'add100,sub20,groups,scales', 9: 'add100,sub100,times,divide,scales', 10: 'add100,sub100,times,divide,scales' };
 const hello = () => { if (S.tut === 9) toast(S.won ? 'sun' : LOADSIGN[W.w], 0, S.won ? T.win : T.start, 2400); };
-function begin(s) {
+function begin(s, byBoat) {
   S = { ...fresh(), ...s }; S.lang = F.lang; newDay(); if (built !== S.isle) buildWorld(S.isle); thin.clear();
-  if (S.won) D.fill(0); else { D.set(D0); if (S.snow) unpackSnow(S.snow); } B.fill(clock - 100); count(); sweeps = []; homeward = false; flow = 0; drops = [];
+  // The islands of 1.5 have new outlines. In a save from before, the parts that were clear stay clear, and the others start anew.
+  if (S.won) D.fill(0); else { D.set(D0); if (S.redo) { for (let a = 0; a < TILES; a++) if (S.clean.includes(Z[a])) D[a] = 0; } else if (S.snow) unpackSnow(S.snow); }
+  if (S.redo) { S.redo = 0; S.x = S.z = null; } B.fill(clock - 100); count(); sweeps = []; homeward = false; flow = 0; drops = [];
   // A part that is already clear gets its flag quietly.
   S.clean = spots.map((_, k) => k).filter(k => S.won || !zoneLeft[k]); flags.forEach((f, k) => { f.visible = S.clean.includes(k); }); posts.forEach((p, k) => paintPost(p, percent(k)));
   S.got.forEach(i => { if (LOOT[i] && isPet(LOOT[i][0])) meet(LOOT[i][0]); }); for (const k in SITES) if (S[k]) meet(k + S.isle); for (const n of coinAt.keys()) if (!D[n]) showCoin(n);
-  hero.x = S.x ?? CAMP.x; hero.z = S.z ?? CAMP.z + 2.4; hero.a = 0; finale = 0; view = null; eyeSet = false; campLatch = boatLatch = elderLatch = true; bedtime = warned = false; jump = moved = idle = roast = steam = blocked = 0; if (guest) world.remove(guest.m); if (gift) world.remove(gift.m); gift = guest = null; guestIn = 55; giftIn = 12; wasFull = full(); if (elder) { elder.f.parent?.remove(elder.f); elder = null; } if (S.won) callElder(true);
+  hero.x = S.x ?? CAMP.x; hero.z = S.z ?? CAMP.z + 2.4; hero.a = 0; if (byBoat) { hero.x = BOATX * .92; hero.z = boatZ * .92 - 1.2; hero.a = Math.atan2(CAMP.x - hero.x, CAMP.z - hero.z); } play = errand = null; flutter = []; lookout = 0; finale = 0; view = null; eyeSet = false; campLatch = boatLatch = elderLatch = true; bedtime = warned = false; jump = moved = idle = roast = steam = blocked = 0; if (guest) world.remove(guest.m); if (gift) world.remove(gift.m); gift = guest = null; guestIn = 55; giftIn = 12; wasFull = full(); if (elder) { elder.f.parent?.remove(elder.f); elder = null; } if (S.won) callElder(true);
   layLoot(); layDecor(); Object.keys(SITES).forEach(dressBuild); dressPip(); dressBoat(); callMates(); if (S.tut < 3) campLatch = !full();
   pines.forEach(t => { if (t.cap) { t.cap.visible = true; t.cap.scale.setScalar(1); } }); plants.forEach(t => { if (t.tree) { t.grow = 0; t.scale.setScalar(.001); } }); beds.forEach(m => { m.done = false; m.spots.forEach(f => { f.g = depth(f.x, f.z) ? 0 : 1; }); }); plantBeds(0, true);
   sendLand(true); if (!S.quest || S.quest.over || S.quest.isle !== S.isle) nextWish(); labels(); picsWanted = true; const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; if (!shots[pk]) shoot([pk]); hud(); hello();
@@ -292,17 +297,18 @@ function frame(now) {
   const raw = (now - before) / 1000; before = now; tick(raw);
   // Uneven frame times are evened out a little, so that running looks steady.
   pace = mix(pace, clamp(raw, .004, .05), raw > .1 ? 1 : .25); const dt = pace; clock += dt;
-  if ($('veil').hidden) { step(dt); hud(); if (clock - saved > 12) { saved = clock; (window.requestIdleCallback || setTimeout)(save); } }
+  if ($('veil').hidden && !sail3.on) { step(dt); hud(); if (clock - saved > 12) { saved = clock; (window.requestIdleCallback || setTimeout)(save); } }
   if (++postTurn % 15 === 0) { const k = postTurn / 15 % posts.length; paintPost(posts[k], percent(k)); }
-  draw(dt); guide();
+  if (sail3.on) { if ($('veil').hidden) stepSea(dt); if (sail3.on) drawSea(dt); } else draw(dt); guide();
   // Slower phones get a lighter picture, fast ones a sharper one.
   if (raw < .5 && now > settled) { counted++; spentTime += raw; if (counted === 90) { const f = spentTime / counted; if (f > .03) { slowed = true; if (quality > 1.5) quality -= .5; else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } else if (quality > 1) quality = 1; else if (snow[0].castShadow) snow.forEach(t => { t.castShadow = false; }); else sun.castShadow = false; } else if (f < .0185 && !slowed && quality < Math.min(3, devicePixelRatio || 1)) quality += .5; counted = spentTime = 0; } }
   requestAnimationFrame(frame);
 }
 // A tap on the fire, on an animal, a helper or the grown-up fox: each one answers.
 function tapAt(x, y) {
-  const r = $('view').getBoundingClientRect(), far = (px, py, pz) => { v1.set(px, py, pz).project(camera); return Math.hypot((v1.x + 1) / 2 * r.width + r.left - x, (1 - v1.y) / 2 * r.height + r.top - y); }, list = [{ d: far(CAMP.x, ground(CAMP.x, CAMP.z) + .9, CAMP.z), f: pokeFire }];
+  if (sail3.on) return tapSea(x, y); const r = $('view').getBoundingClientRect(), far = (px, py, pz) => { v1.set(px, py, pz).project(camera); return Math.hypot((v1.x + 1) / 2 * r.width + r.left - x, (1 - v1.y) / 2 * r.height + r.top - y); }, list = [{ d: far(CAMP.x, ground(CAMP.x, CAMP.z) + .9, CAMP.z), f: pokeFire }];
   loot.filter(l => l.pet && l.free).forEach(l => list.push({ d: far(l.x, l.y + .7, l.z), f: () => greet(l) })); mates.forEach(m => list.push({ d: far(m.x, m.y + .6, m.z), f: () => { m.hop = 1; SOUND.voice(m.k, .8); } }));
+  for (const k in decor) { const m = decor[k]; list.push({ d: far(m.position.x, m.position.y + 1, m.position.z) * .8, f: () => goPlay(k) }); }
   if (elder) list.push({ d: far(elder.f.position.x, elder.f.position.y + 1.3, elder.f.position.z), f: () => { elder.hop = 1; SOUND.voice('elder', .8); } }); list.push({ d: far(hero.x, hero.y + 1, hero.z), f: () => { jump = jump || .55; SOUND.voice('pip', .8); } });
   const best = list.sort((a, b) => a.d - b.d)[0]; if (best.d < 52) best.f();
 }
@@ -321,7 +327,7 @@ function controls() {
   });
   $('veil').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { SOUND.wake(); ACT[b.dataset.act](b.dataset, b); } });
   $('veil').addEventListener('submit', familySubmit); $('veil').addEventListener('input', familyInput); $('veil').addEventListener('change', familyInput);
-  for (const [id, f] of [['mapBtn', map], ['bookBtn', () => album()], ['menuBtn', menu], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
+  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
   $('homeBtn').onclick = () => { SOUND.wake(); if (toCamp() < 3.4) openJob(); else homeward = true; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
 }

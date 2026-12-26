@@ -3,12 +3,15 @@
 Plain scripts, no build step. Open `index.html` from any web server or a WebView.
 
 - Works offline: no outside addresses, three.js 0.188 and the font are in this folder.
-- Load order: three.global.js, models.js, art.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, sounds.js, sound.js, math.js, ui.js, quiz.js, family.js, land.js, world.js, life.js, game.js; styles: font.css.
-- What is where: `models.js` every figure (built by `art/build.py`, see below), `art.js` how figures are drawn, `props.js` tools, clothes and things for the playground, `isles.js` the 12 islands (4 worlds, 3 islands each), their parts, prices and the parts of the boat, `math.js` the 18 kinds of tasks, `quiz.js` their screens, `ui.js` the shop, map and album, `family.js` profiles and the grown-ups' area, `land.js` the picture and the ground made of hexagons, `world.js` the state, the balance and what stands on an island, `life.js` coins, helpers, the grown-up fox, animals and surprises, `game.js` melting, one step, one picture, saving and the start.
+- Load order: three.global.js, models.js, art.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, sounds.js, sound.js, math.js, ui.js, quiz.js, family.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
+- What is where: `models.js` every figure (built by `art/build.py`, see below), `art.js` how figures are drawn, `props.js` tools, clothes and things for the playground, `isles.js` the 12 islands (4 worlds, 3 islands each), their parts, prices and the parts of the boat, `math.js` the 18 kinds of tasks, `quiz.js` their screens, `ui.js` the shop, map and album, `family.js` profiles and the grown-ups' area, `land.js` the picture and the ground made of hexagons, `world.js` the state, the balance and what stands on an island, `life.js` coins, helpers, the grown-up fox, animals and surprises, `play.js` what Pip can do on the playground, `sea.js` sailing, the world map and the small map, `game.js` melting, one step, one picture, saving and the start.
 - The ground: every hexagon is one block with its own height of snow, so the percent of a part is counted exactly. Every part has a post with a sign; a part finishes itself when 4% is left. A full backpack melts nothing.
+- Outlines: `FORMS` in `isles.js`, one per island (bean, heart, clover, star and so on), given as the distance to the shore in every direction. The parts share the ground evenly by themselves.
+- The world: twelve islands in rows of three (`PLOTS` in `sea.js`). At the pier the child goes out to sea and steers the boat with a finger; touching an open island lands there, a tap on an island sends the boat to it. An island opens when the one before it is clear and its part of the boat is bought.
+- The shop has two halves: what makes Pip stronger (green, arrow) and what is only for joy (pink, smile). Clothes and the playground change nothing in the balance.
 - Every world leaves something of its own on a cleared block (water, last leaves, running sand, star dust), and has its own small sound (`sound`), steam and clothes of the grown-up fox (`elder`) in `isles.js`.
-- Balance: TOOL, TANK and prizes in `world.js`, prices and pay in `isles.js`, helpers in `life.js`. A bot needs 5 to 13 minutes for an island and about 90 for all 12; a child needs two to three times longer.
-- Saves have `v: 2`. `upgrade()` in `game.js` turns older ones into it: a fifth of the coins, an unfinished island starts again.
+- Balance: TOOL, TANK and prizes in `world.js`, prices and pay in `isles.js`, helpers in `life.js`. A bot needs 4 to 11 minutes for an island and about 90 for all 12; a child needs two to three times longer.
+- Saves have `v: 2`. `upgrade()` in `game.js` turns older ones into it: a fifth of the coins, an unfinished island starts again. `lay: 2` marks the outlines of 1.5; in an older save the parts that were clear stay clear, the others start anew (`redo`).
 - Progress: localStorage key `melt-1` for the first child, `melt-1-<id>` for the others, and `melt-family` for the PIN, the profiles (names and photos stay on the device) and the settings of the device. Keep the page address (origin) stable in an app, otherwise progress is lost.
 - Sound and vibration start after the first touch. Portrait and landscape both work; safe areas are handled in CSS.
 - Wrapper projects should copy these files, not edit them here.
@@ -25,7 +28,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 
 - English is the default. Also: Spanish (es), French (fr), Brazilian Portuguese (pt), Russian (ru). The choice is in the settings and in the grown-ups' area.
 - On a device set to one of those languages the game asks once; `navigator.languages` must show the device languages.
-- A new language: copy `text-es.js`, translate every key, add a part to `text-family.js`, add the script to index.html and a line to `LANGS` in ui.js.
+- A new language: copy `text-es.js`, translate every key, add a part to `text-family.js` and to `text-names.js` (short names under the pictures), add the script to index.html and a line to `LANGS` in ui.js.
 - Tasks have no words and no voice: signs, numbers and things only.
 
 ## Figures and sounds

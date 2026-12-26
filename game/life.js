@@ -27,36 +27,43 @@ function drawCoins() {
 }
 
 // Helpers. Each kind can be bought once; it carries its own little tool and backpack, and both can be improved.
-// A helper with a full backpack sits by the fire until Pip solves the next task: then it is emptied and pays a few coins.
-const MATES = { pup: 70, kitten: 130, lamb: 200, panda: 280, dino: 380, bot: 500 }, MATE_TOOL = [45, 95], MATE_PACK = [35, 80], MATE_TANK = [16, 28, 48], MATE_REACH = [1.05, 1.35, 1.7], MATE_RATE = [1.3, 1.8, 2.4];
+// A helper with a full backpack runs to the campfire, empties it and goes back to work. What the helpers have brought is paid with
+// Pip's next task. After MATE_LOADS trips without a task a helper rests by the fire, so that the child stays the one who leads.
+const MATES = { pup: 70, kitten: 130, lamb: 200, panda: 280, dino: 380, bot: 500 }, MATE_TOOL = [45, 95], MATE_PACK = [35, 80], MATE_TANK = [16, 28, 48], MATE_REACH = [1.05, 1.35, 1.7], MATE_RATE = [.55, .85, 1.2], MATE_LOADS = 3;
 let mates = [];
-const matePay = m => (3 + m.s.pack) * (1 + W.w * .4), mateCoins = () => Math.round(mates.reduce((n, m) => n + matePay(m) * Math.min(1, m.fill / MATE_TANK[m.s.pack]), 0));
+const matePay = m => (3 + m.s.pack) * (1 + W.w * .4), mateCoins = () => Math.round(mates.reduce((n, m) => n + matePay(m) * Math.min(1, m.sum / MATE_TANK[m.s.pack]), 0));
 function dressMate(m) {
   m.kit?.forEach(o => m.g.remove(o)); const tool = group(...makeTool(W.w, m.s.tool ? m.s.tool + 1 : 0)), pack = group(...makePack(W.w, m.s.pack + 1)), box = MODELS('mate.' + m.k); box.computeBoundingBox();
   tool.scale.setScalar(m.s.tool ? .55 : .8); tool.position.set(.36, .42, .26); tool.rotation.x = .5; pack.scale.setScalar(.5 + m.s.pack * .06); pack.position.set(0, .45, box.boundingBox.min.z * .72); m.kit = [tool, pack]; m.g.add(tool, pack);
 }
-function callMates() { mates.forEach(m => world.remove(m.g)); mates = Object.keys(S.mates).map((k, i) => { const a = 2.2 + i * .75, m = { k, i, s: S.mates[k], g: group(model('mate.' + k)), x: CAMP.x + Math.sin(a) * 3.3, z: CAMP.z + Math.cos(a) * 3.3, y: 0, a: 0, fill: 0, wait: 0, goal: null, hop: 0, stuck: 0 }; m.y = ground(m.x, m.z); m.g.scale.setScalar(.95); dressMate(m); world.add(m.g); return m; }); }
-const seat = m => { const a = 2.2 + m.i * .75; return [CAMP.x + Math.sin(a) * 3.1, CAMP.z + Math.cos(a) * 3.1]; };
+// Everyone starts beside Pip, so that on a new island the helpers come off the boat together with Pip.
+function callMates() { mates.forEach(m => world.remove(m.g)); mates = Object.keys(S.mates).map((k, i, all) => { const m = { k, i, s: S.mates[k], g: group(model('mate.' + k)), a: 0, fill: 0, sum: 0, loads: 0, wait: i * .25, goal: null, hop: 0, slow: 0, ghost: 0 }; [m.x, m.z] = roomAt(hero.x, hero.z, i / all.length * 6.283 + .5, 1.9); m.y = ground(m.x, m.z); m.g.scale.setScalar(.95); dressMate(m); world.add(m.g); return m; }); }
+// A free place round a point, as near as possible to the wanted direction.
+function roomAt(x, z, a, r) { for (let t = 0; t < 26; t++) { const b = a + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * .24, px = x + Math.sin(b) * r, pz = z + Math.cos(b) * r; if (inland(px, pz, .9) && clearOf(px, pz, .5)) return [px, pz]; } return [x, z]; }
+const seat = m => m.seat ||= roomAt(CAMP.x, CAMP.z, 1.1 + m.i * .72, 3.1);
 // Walks round what is in the way; returns how far is left.
 function walk(m, tx, tz, v, dt) {
   const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d < .25) return d; const ux = dx / d, uz = dz / d; let nx = m.x + ux * v * dt, nz = m.z + uz * v * dt;
-  for (const b of bumps) { const bx = nx - b.x, bz = nz - b.z, q = Math.hypot(bx, bz), r = b.r + .35; if (q < r && q > 0) { const side = bx * uz - bz * ux >= 0 ? 1 : -1; nx = b.x + bx / q * r - bz / q * side * v * dt; nz = b.z + bz / q * r + bx / q * side * v * dt; } }
-  const r = Math.hypot(nx, nz), lim = shore(nx, nz) * .92; if (r > lim) { nx *= lim / r; nz *= lim / r; } m.x = nx; m.z = nz; m.a = d2(m.a, Math.atan2(dx, dz), dt * 9); return d;
+  // Whoever cannot get past something for a moment is let through it.
+  if (m.ghost > 0) m.ghost -= dt; else for (const b of bumps) { const bx = nx - b.x, bz = nz - b.z, q = Math.hypot(bx, bz), r = b.r + .35; if (q < r && q > 0) { const side = bx * uz - bz * ux >= 0 ? 1 : -1; nx = b.x + bx / q * r - bz / q * side * v * dt; nz = b.z + bz / q * r + bx / q * side * v * dt; } }
+  const r = Math.hypot(nx, nz), lim = shore(nx, nz) * .92; if (r > lim) { nx *= lim / r; nz *= lim / r; } if (Math.hypot(nx - m.x, nz - m.z) < v * dt * .45 || (m.last ?? 1e9) - d < v * dt * .2) m.slow = (m.slow || 0) + dt; else m.slow = 0; m.last = d; if (m.slow > .7) { m.slow = 0; m.ghost = 1; }
+  m.x = nx; m.z = nz; m.a = d2(m.a, Math.atan2(dx, dz), dt * 9); return d;
 }
+const FAN = [0, 3.14, 1.57, 4.71, .8, 3.9];   // every helper keeps to its own side of Pip
 function moveMates(dt) {
   for (const m of mates) {
-    const most = MATE_TANK[m.s.pack], home = m.fill >= most || S.won; m.wait -= dt; m.go = false; m.work = false;
-    if (home) { const [x, z] = seat(m), d = walk(m, x, z, 4.2 * (1 - .4 * clamp(depth(m.x, m.z))), dt); m.go = d > .3; m.sit = !m.go; if (m.sit) m.a = d2(m.a, Math.atan2(CAMP.x - m.x, CAMP.z - m.z), dt * 5); continue; }
+    const most = MATE_TANK[m.s.pack], heavy = 1 - .35 * clamp(depth(m.x, m.z)), done = S.won || m.loads >= MATE_LOADS; m.wait -= dt; m.go = m.work = false;
+    if (done) { const [x, z] = seat(m), d = walk(m, x, z, 4.4 * heavy, dt); m.go = d > .3; m.sit = !m.go; if (m.sit) m.a = d2(m.a, Math.atan2(CAMP.x - m.x, CAMP.z - m.z), dt * 5); continue; }
     m.sit = false;
-    if (m.wait <= 0 || !m.goal || !D[m.goal]) {
-      // Works near Pip, in the same part of the island, and every helper keeps to its own side.
-      m.wait = 1.4 + Math.random(); m.goal = null; const here = Z[cellAt(hero.x, hero.z)], side = m.i * 1.05, sx = hero.x + Math.sin(side) * 4.5, sz = hero.z + Math.cos(side) * 4.5; let best = 1e9;
-      for (let t = 0; t < 260; t++) { const n = cellAt(sx + (Math.random() - .5) * (t < 130 ? 9 : 26), sz + (Math.random() - .5) * (t < 130 ? 9 : 26)); if (!D[n]) continue; const d = Math.hypot(PX[n] - m.x, PZ[n] - m.z) + Math.hypot(PX[n] - hero.x, PZ[n] - hero.z) * .5 + (Z[n] === here ? 0 : 6); if (d < best) { best = d; m.goal = n; } }
+    if (m.fill >= most) { const [x, z] = seat(m), d = walk(m, x, z, 5.6 * heavy, dt); m.go = true; if (d < .5) { for (let i = 0; i < 9; i++) bit(W.litter ? pick(LEAF) : i % 2 ? W.high : W.low, .09, new Vector3(m.x, m.y + .7, m.z), new Vector3((Math.random() - .5) * 2, 5, (Math.random() - .5) * 2), KETTLE, .5 + Math.random() * .3); steam = Math.max(steam, .6); m.fill = 0; m.loads++; m.hop = 1; m.wait = 0; } continue; }
+    if (m.wait <= 0 || m.goal === null || !D[m.goal]) {
+      // The nearest covered tile on the helper's side of Pip, in the same part of the island if there is one.
+      m.wait = 2 + Math.random(); m.goal = null; const here = Z[cellAt(hero.x, hero.z)], side = FAN[m.i], sx = hero.x + Math.sin(side) * 7, sz = hero.z + Math.cos(side) * 7; let best = 1e9;
+      for (let t = 0; t < 240; t++) { const w = t < 90 ? 8 : t < 170 ? 18 : 60, n = cellAt(sx + (Math.random() - .5) * w, sz + (Math.random() - .5) * w); if (!D[n]) continue; const d = Math.hypot(PX[n] - m.x, PZ[n] - m.z) + Math.hypot(PX[n] - sx, PZ[n] - sz) * .8 + (Z[n] === here ? 0 : 5) + mates.reduce((v, o) => v + (o !== m && Math.hypot(PX[n] - o.x, PZ[n] - o.z) < 2.4 ? 6 : 0), 0); if (d < best) { best = d; m.goal = n; } }
     }
     const reach = MATE_REACH[m.s.tool]; if (m.goal === null) { const d = Math.hypot(hero.x - m.x, hero.z - m.z); if (d > 3) { walk(m, hero.x, hero.z, 4, dt); m.go = true; } continue; }
-    const tx = PX[m.goal], tz = PZ[m.goal], d = Math.hypot(tx - m.x, tz - m.z); if (d > reach * .8) { walk(m, tx, tz, 3.4 * (1 - .5 * clamp(depth(m.x, m.z))), dt); m.go = true; }
-    if (d < reach * 1.7 || depth(m.x + Math.sin(m.a) * .7, m.z + Math.cos(m.a) * .7)) { const got = melt(m.x + Math.sin(m.a) * reach * .7, m.z + Math.cos(m.a) * reach * .7, reach, MATE_RATE[m.s.tool] / W.hard, dt); if (got) { m.fill = Math.min(most, m.fill + got); m.work = true; } }
-    if (m.fill >= most) { m.hop = 1; }
+    const tx = PX[m.goal], tz = PZ[m.goal], d = Math.hypot(tx - m.x, tz - m.z); if (d > reach * .8) { walk(m, tx, tz, (d > 5 ? 5.2 : 3.4) * heavy, dt); m.go = true; }
+    if (d < reach * 1.7 || depth(m.x + Math.sin(m.a) * .7, m.z + Math.cos(m.a) * .7)) { const got = melt(m.x + Math.sin(m.a) * reach * .7, m.z + Math.cos(m.a) * reach * .7, reach, MATE_RATE[m.s.tool] / W.hard, dt); if (got) { m.fill = Math.min(most, m.fill + got); m.sum += got; m.work = true; } }
   }
 }
 function drawMates(dt) {
