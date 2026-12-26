@@ -3,22 +3,23 @@
 const TOOL = [[1.3, 3.2], [1.65, 3.4], [2.05, 3.7], [2.55, 4.1], [3.2, 4.8]], TANK = [60, 105, 175, 265, 390], BOOTS = [6.3, 7.6, 9, 10.9];
 const OWN = 30, MASTER = 40, FEVER = 14, SETPRIZE = 60, FIRSTLOAD = 20, ZONEPRIZE = 10, WISHPRIZE = 5, CHESTPRIZE = 8;
 // What belongs to one island; everything else in the state goes with Pip.
-const freshIsle = () => ({ fill: 0, by: {}, house: 0, mill: 0, light: 0, found: [], got: [], coin: [], decor: {}, heat: 0, time: 0, work: 0, won: 0, half: 0, snow: '', x: null, z: null, clean: [] });
-const fresh = () => ({ v: 2, isle: 0, open: 0, boat: 0, saves: [], sets: [], tool: 0, pack: 0, mates: {}, coins: 0, met: [], finds: {}, closet: [], wear: {}, quest: null, asked: 0, boots: 0, jobs: 0, puzzles: 0, caught: 0, tut: 0, zoom: 1, plan: [], own: [], reward: '', limit: 60, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, ...freshIsle() });
+const freshIsle = () => ({ fill: 0, by: {}, house: 0, mill: 0, light: 0, found: [], got: [], coin: [], decor: {}, heat: 0, time: 0, work: 0, won: 0, half: 0, snow: '', x: null, z: null, clean: [], redo: 0 });
+const fresh = () => ({ v: 2, lay: 2, fold: false, isle: 0, open: 0, boat: 0, saves: [], sets: [], tool: 0, pack: 0, mates: {}, coins: 0, met: [], finds: {}, closet: [], wear: {}, quest: null, asked: 0, boots: 0, jobs: 0, puzzles: 0, caught: 0, tut: 0, zoom: 1, plan: [], own: [], reward: '', limit: 60, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, ...freshIsle() });
 const cap = () => S.tut < 3 ? FIRSTLOAD : TANK[S.pack], full = () => S.fill >= cap();
 const SKY = [0, 0].map(() => new Color()), SEA = [0, 0].map(() => new Color()), WARM = [0, 0].map(() => new Color());
 const LEAVES = LEAF.map(c => new Color(c));
 
 // Everything that stands on the island lives in one group, so that sailing away can throw it out.
-let flags = [], posts = [], sweeps = [], ending = null, world = new THREE.Group(), floes = [], bumps = [], pines = [], plants = [], beds = [], builds = {}, decor = {}, loot = [], camp0, boat, R;
+let flags = [], posts = [], sweeps = [], ending = null, world = new THREE.Group(), floes = [], bumps = [], pines = [], plants = [], beds = [], builds = {}, decor = {}, loot = [], camp0, boat, R, boatZ = 0;
+const BOATX = 6;
 scene.add(world);
 const mat4 = new Matrix4(), quat = new Quaternion(), turn = new Euler(), up = new Vector3(0, 1, 0), v1 = new Vector3(), v2 = new Vector3();
 const place = (m, x, z, r = 0) => { m.position.set(x, ground(x, z), z); m.rotation.y = r; world.add(m); return m; };
 const clearOf = (x, z, d) => bumps.every(b => Math.hypot(x - b.x, z - b.z) > b.r + d), inland = (x, z, k = .86) => Math.hypot(x, z) < shore(x, z) * k;
 // Trees keep a white cap until the snow around them has gone; the rest of the plants come up on bare ground.
-const free = (a, d) => { const x = PX[a], z = PZ[a]; return K[a] === GRASS_ && inland(x, z, .87) && Math.hypot(x - CAMP.x, z - CAMP.z) > 5.4 && pondAt(x, z) > 1.35 && Object.values(SITES).every(s => Math.hypot(x - s[0], z - s[1]) > 4) && LOOT.every(l => Math.hypot(x - l[1], z - l[2]) > d) && clearOf(x, z, d - .5); };
+const free = (a, d) => { const x = PX[a], z = PZ[a]; return K[a] === GRASS_ && inland(x, z, .87) && Math.hypot(x - CAMP.x, z - CAMP.z) > 5.4 && pondAt(x, z) > 1.35 && Object.values(SITES).every(s => Math.hypot(x - s[0], z - s[1]) > 4) && LOOT.every(l => Math.hypot(x - l[1], z - l[2]) > d) && clearOf(x, z, d - .5) && !(Math.abs(x - BOATX * z / boatZ) < 2.2 && z > CAMP.z); };
 function growTrees() {
-  if (W.floe) for (let i = 0; i < 44; i++) { const a = R() * 6.28, r = W.r + 9 + R() * 38, s = 1.2 + R() * 2.6, m = solid([part(new THREE.CylinderGeometry(1, .92, .5, 6), W.floe[i % 2], [0, 0, 0], [s, 1, s * (.7 + R() * .4)], [0, R() * 3, 0])]); m.position.set(Math.cos(a) * r, -.25, Math.sin(a) * r); m.phase = R() * 6; m.castShadow = false; floes.push(m); world.add(m); }
+  if (W.floe) for (let i = 0; i < 44; i++) { const a = R() * 6.28, r = W.wide + 9 + R() * 38, s = 1.2 + R() * 2.6, m = solid([part(new THREE.CylinderGeometry(1, .92, .5, 6), W.floe[i % 2], [0, 0, 0], [s, 1, s * (.7 + R() * .4)], [0, R() * 3, 0])]); m.position.set(Math.cos(a) * r, -.25, Math.sin(a) * r); m.phase = R() * 6; m.castShadow = false; floes.push(m); world.add(m); }
   const many = (W.r / 50) ** 2, spot = d => { for (let t = 0; t < 300; t++) { const a = Math.floor(R() * TILES); if (free(a, d)) return a; } return -1; };
   for (let n = Math.round(84 * many); n > 0; n--) { const a = spot(2.1); if (a < 0) break; const m = W.make.stand(pines.length); m.scale.setScalar(.8 + R() * .55); place(m, PX[a], PZ[a], R() * 6); pines.push(m); bumps.push({ x: PX[a], z: PZ[a], r: .45 }); }
   for (let n = Math.round(76 * many); n > 0; n--) { const a = spot(2.5); if (a < 0) break; const tree = n % 4 !== 0, m = tree ? W.make.tree(plants.length) : W.make.rock(); place(m, PX[a], PZ[a], R() * 6); m.tree = tree; m.grow = tree ? 0 : 1; m.size = .75 + R() * .5; m.scale.setScalar(tree ? .001 : m.size); plants.push(m); bumps.push({ x: PX[a], z: PZ[a], r: .5 }); }
@@ -60,7 +61,7 @@ function paintPost(g, pc) {
   const stamp = () => { x.drawImage(im, 40, 40, 112, 112); g.map.needsUpdate = true; }; if (im.complete && im.naturalWidth) stamp(); else im.addEventListener('load', stamp, { once: true }); g.map.needsUpdate = true;
 }
 const percent = k => S.clean.includes(k) ? 100 : Math.min(99, Math.floor(zoneDone(k) * 100));
-const BOATX = 6; let boatZ = 0, built = -1;
+let built = -1;
 function makeLock() { const g = solid([part(new THREE.RoundedBoxGeometry(1, 1, 1, 2, .2), C.sun, [0, 0, 0], [.34, .28, .14]), part(new THREE.TorusGeometry(.1, .032, 10, 20, Math.PI), '#8fa3b3', [0, .13, 0]), part(ball, C.ink, [0, .01, .07], [.04, .04, .02]), part(new THREE.BoxGeometry(.03, .1, .03), C.ink, [0, -.05, .065])]); return at3(g, 0, .42, .42); }
 function buildWorld(i) {
   if (built >= 0) { scene.remove(world); world.traverse(o => { if (o.geometry && !o.geometry.keep && o.geometry !== bead) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); o.map?.dispose?.(); }); world = new THREE.Group(); scene.add(world); }
@@ -75,8 +76,8 @@ function buildWorld(i) {
   // Every post stands where a path comes nearest to the campfire.
   posts = spots.map((s, k) => { let best = 1e9, a = 0; if (!k) return place(makePost(k), CAMP.x + 1.9, CAMP.z - 3.3); for (let n = 0; n < TILES; n++) if (K[n] === GRASS_ && Z[n] === k && NEAR.subarray(n * 6, n * 6 + 6).some(b => K[b] === PATH_)) { const d = Math.hypot(PX[n] - CAMP.x, PZ[n] - CAMP.z) + Math.hypot(PX[n] - s[0], PZ[n] - s[1]) * .5; if (d < best && clearOf(PX[n], PZ[n], .8)) { best = d; a = n; } } return place(makePost(k), PX[a], PZ[a]); });
   posts.forEach(p => { p.scale.setScalar(1.15); bumps.push({ x: p.position.x, z: p.position.z, r: .3 }); });
-  growTrees(); sowBeds();
-  boat = new THREE.Group(); boatZ = W.r; for (let n = 0; n < 6; n++) boatZ = Math.sqrt(Math.max(4, (shore(BOATX, boatZ) * 1.045) ** 2 - BOATX ** 2)); boat.position.set(BOATX, -.1, boatZ + 1); boat.rotation.y = 1.2; world.add(boat);
+  boatZ = CAMP.z; while (Math.hypot(BOATX, boatZ) < shore(BOATX, boatZ) * 1.045) boatZ += .1; growTrees(); sowBeds();
+  boat = new THREE.Group(); boat.position.set(BOATX, -.1, boatZ + 1); boat.rotation.y = 1.2; world.add(boat);
   flags = posts.map(p => { const f = place(makeFlag(), p.position.x + .75, p.position.z - .1); f.visible = false; return f; });
   hideCoins(); guest = null; guestIn = 55; sweeps = []; steam = 0;
 }
@@ -93,9 +94,12 @@ function layLoot() {
   });
 }
 // What the child has bought for the island. A thing stands where Pip was looking and can be moved later.
-function layDecor() { for (const k in decor) world.remove(decor[k]); decor = {}; for (const k in S.decor) { const [x, z, r] = S.decor[k]; decor[k] = place(makeDecor(k), x, z, r); decor[k].scale.setScalar(1.1); } }
+function layDecor() {
+  play = null; for (const k in decor) world.remove(decor[k]); decor = {};
+  for (const k in S.decor) { let [x, z, r, lit] = S.decor[k]; for (let t = 0; t < 60 && !(inland(x, z) && pondAt(x, z) > 1.3 && clearOf(x, z, .8)); t++) { x = x * .97 + (Math.random() - .5); z = z * .97 + (Math.random() - .5); } S.decor[k][0] = +x.toFixed(2); S.decor[k][1] = +z.toFixed(2); decor[k] = place(makeDecor(k), x, z, r); decor[k].scale.setScalar(1.1); if (k === 'lamp' && lit !== 0) lightLamp(decor[k], true); }
+}
 function setDecor(k) {
-  let best = null; for (let t = 0; t < 40 && !best; t++) { const a = hero.a + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * .35, d = 3.2 + Math.floor(t / 18) * 1.4, x = hero.x + Math.sin(a) * d, z = hero.z + Math.cos(a) * d; if (inland(x, z) && Math.hypot(x - CAMP.x, z - CAMP.z) > 4.6 && pondAt(x, z) > 1.3 && clearOf(x, z, 1.2) && loot.every(l => l.free || Math.hypot(x - l.x, z - l.z) > 2) && Object.entries(decor).every(([q, m]) => q === k || Math.hypot(x - m.position.x, z - m.position.z) > 2.6)) best = [x, z, Math.atan2(hero.x - x, hero.z - z)]; }
+  let best = null; for (let t = 0; t < 40 && !best; t++) { const a = hero.a + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * .35, d = 3.2 + Math.floor(t / 18) * 1.4, x = hero.x + Math.sin(a) * d, z = hero.z + Math.cos(a) * d; if (inland(x, z) && Math.hypot(x - CAMP.x, z - CAMP.z) > 4.6 && pondAt(x, z) > 1.3 && clearOf(x, z, 1.2) && loot.every(l => l.free || Math.hypot(x - l.x, z - l.z) > 2) && Object.entries(decor).every(([q, m]) => q === k || Math.hypot(x - m.position.x, z - m.position.z) > 2.6)) best = [x, z, (Math.random() - .5) * .7]; }   // its face to the child
   if (!best) best = [hero.x, hero.z + .1, 0]; S.decor[k] = best.map(v => +v.toFixed(2)); layDecor(); decor[k].pop = 1; close(); melt(best[0], best[1], 2.2, 60, .1); burst(best[0], best[1], [C.sun, C.pink, C.white, C.blue], 34, 1); SOUND.play('jump'); hud(); save();
 }
 
