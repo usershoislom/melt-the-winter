@@ -70,7 +70,7 @@ function hud() {
   const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('wish').style.visibility = $('mapBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
-  set('home', stuffed && !S.won && $('veil').hidden, v => { $('homeBtn').hidden = !v; });
+  set('home', stuffed && !S.won && $('veil').hidden, v => { $('homeBtn').hidden = !v; if (v && ALOUD.includes(skillOf(S.isle, loadPart()))) VOICE.warm(); });
   const q = S.quest; set('wish', q ? q.k + q.n + (q.over || '') + S.asked : '', () => { $('wish').hidden = !q; if (!q) return; $('wish').innerHTML = show(WISHSIGN[q.k](), '') + (q.over ? icon('ok') : Array.from({ length: q.of }, (_, i) => `<u class="${i < q.n ? 'on' : ''}"></u>`).join('')) + icon('coin', 's'); $('wish').classList.toggle('done', !!q.over); $('wish').setAttribute('aria-label', `${T.wish[q.k]}: ${q.n} / ${q.of}`); });
 }
 const WISHSIGN = { meadow: () => 'flag', chest: () => 'chest', pet: () => 'heart', pile: () => 'heap.' + W.w, guest: () => 'guest.' + W.w, job: () => 'fire' };
@@ -81,10 +81,10 @@ function labels() {
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }
 function sheet(html, c = '', fixed) {
-  letGo(); $('sheet').className = c; $('sheet').removeAttribute('aria-label'); $('sheet').innerHTML = (fixed ? '' : `<button class="x" data-act="close" aria-label="${T.close}">${icon('x')}</button>`) + html;
+  letGo(); VOICE.stop(); $('sheet').className = c; $('sheet').removeAttribute('aria-label'); $('sheet').innerHTML = (fixed ? '' : `<button class="x" data-act="close" aria-label="${T.close}">${icon('x')}</button>`) + html;
   $('veil').hidden = false; $('sheet').scrollTop = 0; $('sheet').focus({ preventScroll: true });
 }
-function close() { gate = pad = sure = editing = null; job = null; asking = false; if (bedtime && remain() <= 0) return evening(); bedtime = false; $('veil').hidden = true; $('sheet').innerHTML = ''; hud(); $('view').focus({ preventScroll: true }); }
+function close() { VOICE.close(); gate = pad = sure = editing = null; job = null; asking = false; if (bedtime && remain() <= 0) return evening(); bedtime = false; $('veil').hidden = true; $('sheet').innerHTML = ''; hud(); $('view').focus({ preventScroll: true }); }
 
 // The hand that shows the first steps: drag, go to the fire, open the shop, buy.
 let guiding = '';
@@ -166,7 +166,7 @@ function map(which = mapView) {
 }
 // Friends, treasures, stars of skills and the honour board. The unknown ones are only shadows.
 const isPet = k => 'pet.' + k in MODEL_HEAD;
-const SKILLSIGN = { add10: '3 + 2', add20: '8 + 7', sub20: '15 − 6', add100: '34 + 25', sub100: '72 − 38', groups: '3 × 4', times: '7 × 8', divide: '12 ÷ 3', chain: '9 + 4 − 5', compare: '5 &lt; 8', row: '2 4 6 ?', letter: 'A B C', scales: '● = 3' };
+const SKILLSIGN = { add10: '3 + 2', add20: '8 + 7', sub20: '15 − 6', add100: '34 + 25', sub100: '72 − 38', groups: '3 × 4', times: '7 × 8', divide: '12 ÷ 3', chain: '9 + 4 − 5', compare: '5 &lt; 8', row: '2 4 6 ?', letter: 'A B C', scales: '● = 3', ...Object.fromEntries(Object.entries({ sayNum: '7', sayCount: '1 2 3', sayName: '●', sayLetter: 'B…', sayAbc: 'A B C', sayMath: '3 + 2', sayRead: 'abc' }).map(([k, v]) => [k, icon('mic') + v])) };
 const BOOK = {
   friends: () => { const all = ISLES.flatMap((w, i) => [...w.loot.filter(l => isPet(l[0])).map(l => [l[0], 'pet.' + l[0], T.pets[l[0]], i]), ...(i % 3 ? [] : [['g' + w.w, 'guest.' + w.w, T.guests[w.w], i]]), [w.build + i, w.looks[w.build], TEXT[S.lang].on[w.w].tabs?.[w.build] || TEXT[S.lang].tabs[w.build], i]]); return `<div class="count">${icon('heart')}${all.filter(a => S.met.includes(a[0])).length} / ${all.length}</div><div class="stickers">${all.filter(a => a[3] <= S.open || a[3] === S.isle).map(([id, look, name]) => { const on = S.met.includes(id); return `<div class="${on ? 'on' : ''}">${pic(look, on ? '' : 'dark')}<b>${on ? name : '?'}</b></div>`; }).join('')}</div>`; },
   treasures: () => `<div class="count">${pic('gift', 'mini')}${FINDS.filter(k => S.finds[k]).length} / ${FINDS.length} ${icon('arrow')}+${SETPRIZE}${icon('coin')}</div><div class="stickers">${FINDS.map(k => `<div class="${S.finds[k] ? 'on' : ''}">${pic('find.' + k, S.finds[k] ? '' : 'dark')}${S.finds[k] > 1 ? `<u>${S.finds[k]}</u>` : ''}<b>${S.finds[k] ? T.finds[k] : '?'}</b></div>`).join('')}</div>`,

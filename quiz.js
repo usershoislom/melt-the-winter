@@ -44,7 +44,7 @@ const SHOW = {
     const op = t.parts[1], [g, h] = t.good, sharing = op === '÷', times = op === '×', eq = t.parts.map((p, i) => p === null ? hole() : typeof p === 'string' ? sign(p) : times && !i || sharing && i === 2 ? `<b class="num">${p}</b>` : tile(sharing || times ? g : t.parts.length > 5 && i === 4 ? g : g, p)).join('');
     // Equal groups: as many packs as the first number says. Sharing: as many friends as the second one says.
     const above = times && t.parts[0] <= 10 ? `<div class="packs">${Array.from({ length: t.parts[0] }, () => tile(g, t.parts[2], 'tiny')).join('')}</div>` : sharing ? `<div class="packs">${Array.from({ length: t.parts[2] }, (_, i) => pic(KINDS.animals[(i + h.length) % 8], 'mini')).join('')}</div>` : '';
-    return above + `<div class="eq${t.parts.length > 5 ? ' long' : ''}">${eq}</div><div id="help"></div>${KEYPAD()}`;
+    return above + `<div class="eq${t.parts.length > 5 ? ' long' : ''}">${eq}</div><div id="help"></div>${t.aloud ? VOICEBOX(KEYPAD()) : KEYPAD()}`;
   },
   sign: t => `<div class="eq">${tile(t.good[0], t.a)}<output id="ans" class="hole">?</output>${tile(t.good[0], t.b)}</div><div id="help"></div>${choice(t.opts, o => `<b>${o.replace('<', '&lt;')}</b>`, 'big3')}`,
   row: t => `<div class="wagons">${pic('decor.train', 'engine')}${t.list.map((n, i) => i === t.hole ? hole() : `<b class="wagon">${n}</b>`).join('')}</div><div id="help"></div>${KEYPAD()}`,
@@ -69,7 +69,8 @@ const DEMO = (() => {
   };
 })();
 // What a part of an island trains: the grown-ups' choice, or ours.
-const skillOf = (isle, part) => S.plan[isle]?.[part] || planFor(kid().age, isle, ISLES[isle].n)[part], planOf = isle => ISLES[isle].spots.map((_, k) => skillOf(isle, k));
+const plansOf = (isle, voice = VOICE.on()) => planFor(kid().age, isle, ISLES[isle].n, voice);
+const skillOf = (isle, part) => { const own = S.plan[isle]?.[part]; return own && (VOICE.on() || !ALOUD.includes(own)) ? own : plansOf(isle)[part]; }, planOf = isle => ISLES[isle].spots.map((_, k) => skillOf(isle, k));
 // The task at the campfire belongs to the part of the island where most of this load comes from.
 const loadPart = () => +(Object.entries(S.by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
 // chest: the locked chest this puzzle opens. elder: tasks from the grown-up fox, one after another; done counts them.
@@ -77,7 +78,7 @@ function openJob({ chest, elder: lesson, done = 0 } = {}) {
   const part = lesson ? S.jobs % spots.length : loadPart(), k = chest ? LOGIC[(S.puzzles || 0) % LOGIC.length] : skillOf(S.isle, S.jobs ? part : 0), t = nextTask(S, k, T.pets), n = chest ? chestPay(true) : lesson ? elderPay() : worth();
   job = { t, chest, elder: lesson, done, v: '', bad: 0, at: Date.now(), open: [], found: 0, tries: 0 };
   const demo = DEMO[t.kind] && (t.kind === 'odd' || (S.sk[k]?.solved || 0) < 3) ? DEMO[t.kind] : '';
-  sheet(`<div class="top">${lesson ? pic('elder', 'mini') : icon(chest ? 'lock' : 'fire')}${lesson || chest ? '' : `<span class="part" style="--c:${SIGNS[part][1]}">${icon(SIGNS[part][0])}</span>`}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span>${lesson && done ? `<span class="pill run bump">${icon('ok')}${done}</span>` : ''}</div><div class="task k-${t.kind}">${demo}${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job' + (lesson ? ' lesson' : ''));
+  sheet(`<div class="top">${lesson ? pic('elder', 'mini') : icon(chest ? 'lock' : 'fire')}${lesson || chest ? '' : `<span class="part" style="--c:${SIGNS[part][1]}">${icon(SIGNS[part][0])}</span>`}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span>${lesson && done ? `<span class="pill run bump">${icon('ok')}${done}</span>` : ''}${VOICE.on() && KEYED.includes(t.kind) && !t.aloud ? MIC('small') : ''}</div><div class="task k-${t.kind}">${demo}${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job' + (lesson ? ' lesson' : '')); if (t.lang) startVoice();
   $('sheet').setAttribute('aria-label', chest ? T.locked : t.kind === 'odd' ? T.skills.odd : T.task);
 }
 function key(n) { if (!job || job.v === undefined || !$('ok')) return; job.v = n === '' ? job.v.slice(0, -1) : job.v.length < 3 ? String(+(job.v + n)) : job.v; $('ans').textContent = job.v || '?'; $('ans').classList.remove('hint'); $('ok').disabled = !job.v; }

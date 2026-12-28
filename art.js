@@ -33,8 +33,10 @@ diffuseColor.rgb*=1.+g*.34*near;}`)
 const MAT = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 }));
 
 const MODELS = (() => {
-  const text = atob(MODEL_DATA), bytes = new Uint8Array(text.length), made = {}, line = new Uint16Array(256);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  const text = atob(MODEL_DATA), extra = typeof MORE_DATA === 'string' ? atob(MORE_DATA) : '', first = text.length, bytes = new Uint8Array(first + extra.length), made = {}, line = new Uint16Array(256);
+  for (let i = 0; i < first; i++) bytes[i] = text.charCodeAt(i);
+  // The home island brings a few figures of its own (home/models.js).
+  if (extra) { for (let i = 0; i < extra.length; i++) bytes[first + i] = extra.charCodeAt(i); for (const k in MORE_HEAD) { const h = MORE_HEAD[k].slice(); h[2] += first; MODEL_HEAD[k] = h; } }
   for (let i = 0; i < 256; i++) { const c = i / 255; line[i] = Math.round((c < .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4) * 65535); }
   // tint: a colour for the parts that are painted in shades of grey (leaves, crystals).
   return (name, tint) => {
