@@ -2,12 +2,13 @@
 import fs from 'fs';
 import vm from 'vm';
 const game = new URL('../game/', import.meta.url), read = f => fs.readFileSync(new URL(f, game), 'utf8'), box = vm.createContext({});
-vm.runInContext(read('math.js') + read('text.js') + ['es', 'fr', 'pt'].map(l => read(`text-${l}.js`)).join('') + read('models.js').split('\nconst MODEL_DATA')[0] + ';this.api={SKILLS,MAKE,makeTask,signs,record,nextTask,newSkill,TEXT,KINDS,GOODS,MODEL_HEAD,planFor,LETTERS}', box);
-const { SKILLS, makeTask, signs, record, nextTask, TEXT, KINDS, GOODS, MODEL_HEAD, planFor, LETTERS } = box.api;
+vm.runInContext(read('voice-words.js') + read('math.js') + read('voice-tasks.js') + read('text.js') + ['es', 'fr', 'pt'].map(l => read(`text-${l}.js`)).join('') + read('models.js').split('\nconst MODEL_DATA')[0] + ';this.api={SKILLS,MAKE,makeTask,signs,record,nextTask,newSkill,TEXT,KINDS,GOODS,MODEL_HEAD,planFor,LETTERS,SAY,ABC,ALOUD,choicesFor,saidIt,rowAt,beginsWith}', box);
+const { SKILLS, makeTask, signs, record, nextTask, TEXT, KINDS, GOODS, MODEL_HEAD, planFor, LETTERS, SAY, ABC, ALOUD, choicesFor, saidIt, rowAt, beginsWith } = box.api;
 let bad = 0, n = 0; const fail = (...m) => { if (bad++ < 20) console.log('FAIL', ...m); };
 for (const m of [...Object.values(KINDS).flat(), ...GOODS]) if (!MODEL_HEAD[m]) fail('no picture', m);
-for (const age of [4, 5, 6, 7, 8, 9]) for (let isle = 0; isle < 12; isle++) for (const parts of [5, 9]) { const plan = planFor(age, isle, parts); if (plan.length !== parts || !plan.every(k => SKILLS.includes(k))) fail('plan', age, isle, plan); }
-const top = { add10: [10, 10, 10], add20: [10, 20, 20], sub20: [10, 20, 20], add100: [100, 100, 100], sub100: [100, 100, 100], groups: [15, 20, 30], times: [90, 36, 81], divide: [10, 25, 81], chain: [10, 20, 50] };
+for (const age of [4, 5, 6, 7, 8, 9]) for (let isle = 0; isle < 12; isle++) for (const parts of [5, 9]) for (const voice of [false, true]) { const plan = planFor(age, isle, parts, voice), aloud = plan.filter(k => ALOUD.includes(k)).length; if (plan.length !== parts || !plan.every(k => SKILLS.includes(k)) || (voice ? aloud < 1 || aloud > 2 : aloud)) fail('plan', age, isle, plan); }
+for (const lang in SAY) for (const k in SAY[lang].items) if (!MODEL_HEAD[k]) fail('no picture', lang, k);
+const top = { sayMath: [10, 20, 90], add10: [10, 10, 10], add20: [10, 20, 20], sub20: [10, 20, 20], add100: [100, 100, 100], sub100: [100, 100, 100], groups: [15, 20, 30], times: [90, 36, 81], divide: [10, 25, 81], chain: [10, 20, 50] };
 for (const lang of Object.keys(TEXT)) for (const k of SKILLS) for (let lv = 1; lv <= 3; lv++) for (let i = 0; i < (k === 'letter' || lang === 'en' ? 400 : 20); i++) {
   const t = makeTask(k, lv, lang, TEXT[lang].pets), id = `${lang} ${k} ${lv} ${signs(t)}`; n++;
   if (t.ans === undefined || t.ans === null || Number.isNaN(t.ans) || /undefined|NaN/.test(JSON.stringify(t) + id)) { fail(id); continue; }
@@ -22,6 +23,16 @@ for (const lang of Object.keys(TEXT)) for (const k of SKILLS) for (let lv = 1; l
   if (k === 'odd') { const o = t.opts[t.ans]; if (t.opts.filter(x => x === o).length !== 1) fail('odd', id); if (lv > 1 && !Object.values(KINDS).some(l => t.opts.filter(x => l.includes(x)).length === t.opts.length - 1 && !l.includes(o))) fail('odd kind', id); }
   if (k === 'odd' && lv > 1 && Object.values(KINDS).some(l => l.includes(t.opts[t.ans]) && t.opts.filter(x => l.includes(x)).length > 1)) fail('odd unclear', id);
   if (k === 'letter' && !LETTERS[lang].includes(t.ans)) fail('letter', id, t.ans);
+  // Said aloud: the right words are taken, other words are not, and the task without a voice has one right answer.
+  if (t.touch && !(t.touch.ans >= 0 && t.touch.list.length > 2 && new Set(t.touch.list).size === t.touch.list.length)) fail('touch', id, t.touch);
+  if (t.kind === 'vfirst' && t.touch.list.filter(x => beginsWith(lang, x, t.letter)).length !== 1) fail('letter fits twice', id, t.touch.list);
+  if (k === 'sayAbc' && !(t.v.every(c => SAY[lang].letters[c]) && ABC[lang].includes(t.v.join('')) && t.v.length === (lv === 1 ? 4 : 5))) fail('alphabet', id);
+  if (t.kind === 'vabc' || t.kind === 'vcount') {
+    const words = t.v.map(v => t.kind === 'vabc' ? v : SAY[lang].n(v)[0]); if (rowAt(t, words.join(' '), 0)[0] !== t.v.length) fail('row said', id);
+    if (rowAt(t, words.slice(0, 2).join(' '), 0)[0] !== 2 || rowAt(t, words.slice(2).join(' '), 2)[0] !== t.v.length) fail('row in two goes', id); if (t.kind === 'vcount' && rowAt(t, words[t.v.length - 1], 0)[0]) fail('row from the end', id);
+  } else if (t.lang) {
+    const all = choicesFor(t), mine = t.v ?? t.ans; if (!all.some(([v]) => v === mine) || !saidIt(t, [mine])) fail('right answer not taken', id); const other = all.find(([v]) => !saidIt(t, [v])); if (!other || saidIt(t, all.slice(0, 9).map(([v]) => v))) fail('takes anything', id);
+  }
   if (k === 'pairs' && t.cards.some(c => t.cards.filter(x => x === c).length !== 2)) fail('pairs', id);
   if (k === 'scales') { const w = {}; for (const [l, [r]] of t.rows) { const free = l.filter(([x]) => !(x in w)), done = l.filter(([x]) => x in w).reduce((s, [x, c]) => s + w[x] * c, 0); if (free.length !== 1) { fail('scales', id); break; } w[free[0][0]] = (r - done) / free[0][1]; } if (w[t.ask[0][0]] !== t.ans) fail('scales', id, w, t.ans); }
 }

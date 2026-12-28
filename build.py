@@ -66,7 +66,8 @@ def main():
         digest.update(n.encode() + (WEB / n).read_bytes())
     version = digest.hexdigest()[:12]
     sw = (SHELL / 'web/sw.js').read_text('utf-8').replace('__VERSION__', version)
-    listed = ['./'] + [n for n in names if n != 'index.html']
+    # The speech files are large and only some families want them: the game brings the one it needs when a grown-up turns voice on.
+    listed = ['./'] + [n for n in names if n != 'index.html' and not re.fullmatch(r'voice/.*\.(bin|wasm)', n)]
     (WEB / 'sw.js').write_text(sw.replace('__FILES__', json.dumps(listed)), 'utf-8', newline='\n')
     print(f'Built version {version}: web/, Android and iOS ({len(files)} game files)')
 
