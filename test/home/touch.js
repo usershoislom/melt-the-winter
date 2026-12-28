@@ -1,0 +1,12 @@
+// Real touches with the clock running by itself: walking, chopping, the menu, starting over. English, a phone held sideways.
+const { open } = require('./play.js');
+(async () => {
+  const g = await open(844, 390, { locale: 'en-US' }), { p } = g; let bad = 0; const ok = (w, v, m = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'BAD ', w, m); };
+  await p.evaluate(() => { stopped = false; last = 0; }); const a = await p.evaluate(() => [hero.x, hero.z]); await p.mouse.move(400, 250); await p.mouse.down(); await p.mouse.move(385, 200, { steps: 3 }); await p.waitForTimeout(3500); await p.mouse.up();
+  const b = await p.evaluate(() => [hero.x, hero.z, input.x, clock]); ok('a finger moves Pip, letting go stops', Math.hypot(b[0] - a[0], b[1] - a[1]) > .8 && b[2] === 0, JSON.stringify([a, b]));
+  await p.evaluate(() => { stopped = true; hero.x = trees[4].x; hero.z = trees[4].z + 1.5; }); await p.evaluate(() => run(4)); ok('a tree falls', await p.evaluate(() => S.logs === 4)); ok('English by default', await p.evaluate(() => document.title === "Pip's home island"));
+  await p.click('#menuBtn'); await p.evaluate(() => { fillPics(9); }); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/x1.png' }); await p.click('[data-act=t-day]'); ok('a day passes', await p.evaluate(() => S.skew >= 24 * 3600e3 && !busy()));
+  const fits = {}; for (const [k, d] of [['bundle', { n: 24 }], ['plant', { crop: 'carrot', r: 3, c: 5 }], ['order', { kind: 'carrot', n: 16, g: 9 }], ['pay', { n: 40 }]]) { fits[k] = await p.evaluate(([k, d]) => { ask(k, d, () => {}); const s = $('sheet'), r = [s.scrollHeight <= s.clientHeight + 1, s.scrollWidth <= s.clientWidth + 1]; if (k !== 'order') close(); return r; }, [k, d]); if (k === 'order') { await p.evaluate(() => fillPics(9)); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/x2.png' }); await p.evaluate(() => close()); } } ok('tasks fit sideways', Object.values(fits).every(r => r[0] && r[1]), JSON.stringify(fits));
+  await p.evaluate(() => { S.house = 1; menu(); }); await p.click('[data-act=t-restart]'); ok('first tap only asks', await p.evaluate(() => S.house === 1)); await p.click('[data-act=t-restart]'); ok('second tap starts over', await p.evaluate(() => S.house === 0 && S.logs === 0 && S.coins === 30));
+  ok('no errors', !g.errors.length, g.errors.join('; ')); await g.b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('CRASH', e.message.slice(0, 600)); process.exit(2); });

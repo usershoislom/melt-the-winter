@@ -3,8 +3,9 @@
 Plain scripts, no build step. Open `index.html` from any web server or a WebView.
 
 - Works offline: no outside addresses, three.js 0.188 and the font are in this folder.
-- Load order: three.global.js, models.js, art.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, sounds.js, sound.js, math.js, ui.js, quiz.js, family.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
+- Load order: three.global.js, models.js, art.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-voice.js, sounds.js, sound.js, voice-words.js, voice.js, math.js, voice-tasks.js, ui.js, quiz.js, quiz-voice.js, family.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
 - What is where: `models.js` every figure (built by `art/build.py`, see below), `art.js` how figures are drawn, `props.js` tools, clothes and things for the playground, `isles.js` the 12 islands (4 worlds, 3 islands each), their parts, prices and the parts of the boat, `math.js` the 18 kinds of tasks, `quiz.js` their screens, `ui.js` the shop, map and album, `family.js` profiles and the grown-ups' area, `land.js` the picture and the ground made of hexagons, `world.js` the state, the balance and what stands on an island, `life.js` coins, helpers, the grown-up fox, animals and surprises, `play.js` what Pip can do on the playground, `sea.js` sailing, the world map and the small map, `game.js` melting, one step, one picture, saving and the start.
+- Two pages: `index.html` is the game, `home.html` with the folder `home/` is Pip's own island (house, garden, neighbours). See below.
 - The ground: every hexagon is one block with its own height of snow, so the percent of a part is counted exactly. Every part has a post with a sign; a part finishes itself when 4% is left. A full backpack melts nothing.
 - Outlines: `FORMS` in `isles.js`, one per island (bean, heart, clover, star and so on), given as the distance to the shore in every direction. The parts share the ground evenly by themselves.
 - The world: twelve islands in rows of three (`PLOTS` in `sea.js`). At the pier the child goes out to sea and steers the boat with a finger; touching an open island lands there, a tap on an island sends the boat to it. An island opens when the one before it is clear and its part of the boat is bought.
@@ -29,7 +30,21 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - English is the default. Also: Spanish (es), French (fr), Brazilian Portuguese (pt), Russian (ru). The choice is in the settings and in the grown-ups' area.
 - On a device set to one of those languages the game asks once; `navigator.languages` must show the device languages.
 - A new language: copy `text-es.js`, translate every key, add a part to `text-family.js` and to `text-names.js` (short names under the pictures), add the script to index.html and a line to `LANGS` in ui.js.
-- Tasks have no words and no voice: signs, numbers and things only.
+- Tasks have no words to read, except the reading task. Voice tasks are off until a grown-up turns them on.
+
+## Voice tasks
+
+- Seven tasks (`ALOUD` in `math.js`): say a number, count aloud, name a picture, find what begins with a letter, say the alphabet, read a word, say the answer of a sum. `voice-tasks.js` makes them, `quiz-voice.js` shows them, `text-voice.js` has the words for grown-ups. Every one can be answered by touch as well.
+- `voice.js` opens the microphone while the child answers and hands the sound to `voice/worker.js` (Vosk, compiled to WebAssembly). Nothing is stored or sent. The recogniser only ever chooses from the short list of words of the task.
+- `voice/<language>.bin` are Vosk's small models cut down to the words in `voice-words.js` by `art/voice.py`. A new word there means building the model again. Licences: `voice/NOTICE.md`.
+- In the browser the model of the chosen language is fetched once and kept in the cache `melt-voice-1`; it is not part of the offline list. In the app it is there from the start.
+
+## The home island
+
+- `home.html` loads the shared scripts (three.js, models, art, props, icons, sound) and its own from `home/`: `models.js` figures only it uses (`art/home/`), `land.js` ground and dust, `world.js` what stands there and the prices, `tasks.js` picture tasks, `game.js` rules and saving, `ui.js` signs and sheets, `text.js` five languages.
+- It is open from the start: a tap on the house on the world map, or by boat (`HOME` in `sea.js`). The boat leads back to `index.html#sea`.
+- It borrows the child's save: coins, clothes, the boat and the minutes of the day are the same. Its own progress is `<key of the child>-home`.
+- The wrench opens a sheet for trying things out: time, coins, logs. Take it and the "Skip" button away before selling the game.
 
 ## Figures and sounds
 
@@ -39,4 +54,5 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 
 ## Checks
 
-- `node test/tasks.mjs` makes 30,000 tasks of all kinds and levels and checks every answer.
+- `node test/tasks.mjs` makes 40,000 tasks of all kinds and levels, in all languages for the voice ones, and checks every answer.
+- `node test/home/story.js` plays the home island from the first tree to the second house, `node test/home/touch.js` uses real touches.

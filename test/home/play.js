@@ -1,0 +1,11 @@
+// Helpers for playing the island in a test browser, with the clock stepped by hand.
+const { chromium } = require('playwright'), path = require('path');
+exports.open = async (w, h, o = {}) => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] }), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, locale: o.locale || 'ru-RU' }), p = await c.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errors.push(m.text()); });
+  await p.addInitScript(l=>{if(!localStorage.getItem('melt-family')){localStorage.setItem('melt-family',JSON.stringify({v:1,soft:1,vol:1,pin:'',kids:[{id:1,name:'',photo:'',age:7,key:'melt-1'}],cur:1,sound:false,sounds:{},lang:l,spoke:1}));localStorage.setItem('melt-1',JSON.stringify({v:2,lay:2,isle:0,open:0,boat:0,tut:9,coins:30,wear:{neck:'scarf'},closet:['scarf'],sets:[],decor:{},saves:[],limit:0,day:{d:'',s:0,extra:0,jobs:0,coins:0},days:[]}));}},o.locale?.slice(0,2)||process.env.LG||'ru'); await p.goto('file://' + path.resolve(__dirname, '../../game/home.html')); await p.waitForFunction(() => { try { return clock > 0; } catch { return false; } }, null, { timeout: 90000 });
+  await p.evaluate(() => { stopped = true; window.run = s => { for (let t = 0; t < s; t += .04) { step(.04); moveBits(.04); moveFlyers(.04); if (!inside) { moveTrees(.04); moveBuilders(.04); } hud(); } };
+    // Walks to a place like a child with a finger on the screen.
+    window.walk = (x, z, near = .4, most = 14) => { for (let t = 0; t < most && !busy(); t += .04) { const dx = x - hero.x, dz = z - hero.z, d = Math.hypot(dx, dz); if (d < near) break; input.x = dx / d; input.z = dz / d; run(.039); } input.x = input.z = 0; run(.08); return Math.hypot(x - hero.x, z - hero.z); }; });
+  return { b, p, errors, shot: async name => { await p.evaluate(() => { eyeSet = false; for (let i = 0; i < 12; i++) fillPics(9); draw(.016); draw(.2); draw(.2); }); await p.waitForTimeout(260); await p.evaluate(() => draw(.016)); await p.screenshot({ path: name }); } };
+};

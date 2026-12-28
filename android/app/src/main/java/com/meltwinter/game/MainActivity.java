@@ -1,8 +1,10 @@
 package com.meltwinter.game;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -14,6 +16,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -29,16 +32,18 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
 
 /** Shows the game from the app's own files, full screen. The page address never changes, so progress stays. */
 public class MainActivity extends Activity {
     private static final String HOME = "https://" + WebViewAssetLoader.DEFAULT_DOMAIN + "/assets/game/index.html";
-    private static final int PHOTO = 1;
+    private static final int PHOTO = 1, MICROPHONE = 2;
     private FrameLayout frame;
     private WebView web;
     private Phone phone;
     private ValueCallback<Uri[]> photo;
+    private PermissionRequest voice;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -82,6 +87,16 @@ public class MainActivity extends Activity {
                 catch (ActivityNotFoundException e) { photo = null; return false; }
                 return true;
             }
+            // Voice tasks: only the microphone, only for the game's own page, and only after the phone has asked the person.
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                boolean ours = WebViewAssetLoader.DEFAULT_DOMAIN.equals(r.getOrigin().getHost()) && Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                if (!ours) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); return; }
+                if (voice != null) voice.deny();
+                voice = r;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE);
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (voice == r) voice = null; }
         });
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
         web.loadUrl(HOME);
@@ -93,6 +108,13 @@ public class MainActivity extends Activity {
         Uri one = result == RESULT_OK && data != null ? data.getData() : null;
         photo.onReceiveValue(one == null ? null : new Uri[]{one});
         photo = null;
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] answers) {
+        super.onRequestPermissionsResult(code, names, answers);
+        if (code != MICROPHONE || voice == null) return;
+        if (answers.length > 0 && answers[0] == PackageManager.PERMISSION_GRANTED) voice.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else voice.deny();
+        voice = null;
     }
 
     /** Tells the page how much the camera cut-out covers, and lifts it above the keyboard. */
