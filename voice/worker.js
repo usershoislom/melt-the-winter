@@ -4855,12 +4855,14 @@ const DO = {
     postMessage({ is: 'ready' });
   },
   // words: what may be said this time, as whole phrases.
-  listen({ id, words, rate }) { hush(); ear = new vosk.Recognizer(model, rate, JSON.stringify([...words, '[unk]'])); ear.id = id; },
+  listen({ id, words, rate }) { hush(); ear = new vosk.Recognizer(model, rate, JSON.stringify([...words, '[unk]'])); ear.id = id; ear.rate = rate; },
   sound({ data }) {
-    if (!ear) return; if (size !== data.length) { if (room) vosk._free(room); size = data.length; room = vosk._malloc(size * 4); }
+    if (!ear) return; const t = performance.now(); if (size !== data.length) { if (room) vosk._free(room); size = data.length; room = vosk._malloc(size * 4); }
     vosk.HEAPF32.set(data, room / 4); const end = ear.AcceptWaveform(room, size), r = JSON.parse(end ? ear.Result() : ear.PartialResult());
-    postMessage({ is: 'heard', id: ear.id, end, text: (end ? r.text : r.partial) || '' });
+    postMessage({ is: 'heard', id: ear.id, end, text: (end ? r.text : r.partial) || '', long: data.length / ear.rate, took: (performance.now() - t) / 1000 / (data.length / ear.rate) });
   },
+  // The one who spoke has stopped: what was it?
+  end() { if (ear) postMessage({ is: 'heard', id: ear.id, end: true, text: JSON.parse(ear.FinalResult()).text || '' }); },
   stop() { if (ear) { const id = ear.id, r = JSON.parse(ear.FinalResult()); hush(); postMessage({ is: 'heard', id, end: true, last: true, text: r.text || '' }); } }
 };
 let turn = Promise.resolve();

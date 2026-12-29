@@ -2,7 +2,16 @@
 const ICON = (() => {
   const I = '#14324a', P = '#fffaf0', R = '#f4503f', Y = '#ffc02e', G = '#4aa84a', B = '#3a9be0', W = '#ffffff', stroke = (d, c = I, w = 3.4) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, fill = (d, c = I) => `<path d="${d}" fill="${c}"/>`, dot = (x, y, r, c = I) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
   const STAR5 = 'M16 2.500l4.200 8.800 9.600 1.200-7.100 6.700 1.900 9.600L16 24.100l-8.600 4.700 1.900-9.600-7.100-6.700 9.600-1.200z', gear = Array.from({ length: 8 }, (_, i) => `<rect x="13.500" y="2" width="5" height="8" rx="1.500" transform="rotate(${i * 45} 16 16)" fill="#6d8496"/>`).join('');
+  // Flags of the languages, all of one size.
+  const bars = (list, down) => list.reduce(([out, at], [c, n]) => [out + (down ? `<rect x="0" y="${at}" width="36" height="${n + .2}" fill="${c}"/>` : `<rect x="${at}" y="0" width="${n + .2}" height="24" fill="${c}"/>`), at + n], ['', 0])[0];
+  const flag = inside => `<svg x="1" y="6" width="30" height="20" viewBox="0 0 36 24" preserveAspectRatio="none">${inside}</svg><rect x="1.600" y="6.600" width="28.800" height="18.800" rx="2" fill="none" stroke="#14324a40" stroke-width="1.200"/>`;
   return {
+    'flag-en': flag(bars(Array.from({ length: 13 }, (_, i) => [i % 2 ? W : '#c8313e', 24 / 13]), 1) + `<rect width="16" height="13" fill="#2f4a8a"/>` + [2.6, 6.500, 10.400].map((y, r) => [0, 1, 2, 3].map(i => r % 2 && i > 2 ? '' : dot(2.300 + i * 3.800 + (r % 2 ? 1.900 : 0), y, 1, W)).join('')).join('')),
+    'flag-es': flag(bars([['#c8313e', 6], ['#ffc92e', 12], ['#c8313e', 6]], 1) + `<rect x="8" y="8.500" width="6" height="7" rx="2" fill="#b0452e"/>`),
+    'flag-fr': flag(bars([['#2f56a8', 12], [W, 12], ['#e0404c', 12]])),
+    'flag-pt': flag(`<rect width="36" height="24" fill="#2f9e4f"/>` + fill('M18 3l14 9-14 9-14-9z', '#ffd22e') + dot(18, 12, 5, '#2f56a8') + stroke('M13.500 10.800q5-1 8.800 2.600', W, 1.200)),
+    'flag-ru': flag(bars([[W, 8], ['#2f63b8', 8], ['#e0404c', 8]], 1)),
+    dice: `<rect x="3" y="3" width="26" height="26" rx="7" fill="${R}"/>` + dot(10, 10, 2.8, W) + dot(22, 10, 2.8, W) + dot(16, 16, 2.8, W) + dot(10, 22, 2.8, W) + dot(22, 22, 2.8, W), down: stroke('M16 4v15M9 13l7 7 7-7M5 27h22', 'currentColor', 4),
     coin: dot(16, 17, 13, '#c98500') + dot(16, 15, 13, Y) + dot(16, 15, 9.5, '#ffd766') + fill('M16 8.500l2 4.200 4.600.6-3.400 3.200.9 4.600-4.100-2.300-4.100 2.300.9-4.600-3.400-3.200 4.600-.6z', '#fff3c4'),
     shop: fill('M5 14h22v14H5z', '#ffe6b8') + fill('M4 4h24l2 8H2z', W) + fill('M4 4h4.800L7.600 12H2zM13.600 4h4.800l.8 8h-6.400zM23.200 4H28l2 8h-5.600z', R) + fill('M2 12h5.600a2.800 2.800 0 0 1-5.600 0zM12.800 12h6.400a3.200 3.200 0 0 1-6.400 0zM24.400 12H30a2.800 2.800 0 0 1-5.600 0z', '#d63a2a') + fill('M7.600 12h5.200a2.600 2.600 0 0 1-5.200 0zM19.200 12h5.200a2.600 2.600 0 0 1-5.200 0z', '#e9dcc4') + fill('M8 18h7v10H8z', '#b97a45') + fill('M18 18h7v6h-7z', '#8fd6ea'),
     map: fill('M3 8l8-4 10 4 8-4v20l-8 4-10-4-8 4z', '#58b04a') + stroke('M11 4v20M21 8v20', P, 2) + fill('M16 8c3 0 5 2 5 5 0 4-5 8-5 8s-5-4-5-8c0-3 2-5 5-5z', R) + dot(16, 13, 2, W),

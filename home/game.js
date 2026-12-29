@@ -48,6 +48,8 @@ function moveTrees(dt) {
 }
 
 // Building
+// The time until the house is ready, as on a clock: 7:59:30 or 0:45.
+const timeLeft = () => { const s = S.build ? Math.max(0, Math.ceil((S.build.until - now()) / 1000)) : 0, two = n => String(n).padStart(2, '0'), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? `${h}:${two(m)}` : m) + ':' + two(s % 60); };
 const progress = () => S.build ? clamp((now() - S.build.from) / (S.build.until - S.build.from)) : 0;
 function planSheet() {
   const next = S.house + 1; if (S.build || S.bow || next > 2) return; const h = HOUSE[next], okC = S.coins >= h.coins, okL = S.logs >= h.logs;
@@ -64,7 +66,7 @@ function startBuild(n) {
 }
 function siteLook() {
   const b = S.build, n = b?.to; plan.visible = !b && !S.bow && S.house < 2 && (S.house > 0 ? !S.dust : true); fence.visible = !b && !S.house; homes[1].visible = S.house === 1; homes[2].visible = S.house === 2; site.visible = !!b; builders.forEach(g => { g.visible = !!(b || S.bow); });
-  if (b) { const h = HOUSE[n]; for (const m of [rising, drawing]) { m.geometry = homes[n].geometry; m.position.copy(homes[n].position); m.scale.setScalar(h.size); } const w = h.r + (n === 1 ? 1 : 1.2), s = n === 1 ? 1.15 : 1.55; scaffolds.forEach((m, i) => { m.scale.setScalar(s); const side = i < 2 ? (i ? 1 : -1) : 0; m.position.set(PLOT.x + (side ? side * w : (i === 2 ? -1 : 1) * h.r * .72), base, PLOT.z - .4 + (side ? .2 : h.r + (n === 1 ? .7 : .55))); m.rotation.y = side ? Math.PI / 2 : 0; }); }
+  if (b) { const h = HOUSE[n]; for (const m of [rising, drawing]) { m.geometry = homes[n].geometry; m.position.copy(homes[n].position); m.scale.setScalar(h.size); } drawing.visible = !S.house; const w = h.r + (n === 1 ? 1 : 1.2), s = n === 1 ? 1.15 : 1.55; scaffolds.forEach((m, i) => { m.scale.setScalar(s); const side = i < 2 ? (i ? 1 : -1) : 0; m.position.set(PLOT.x + (side ? side * w : (i === 2 ? -1 : 1) * h.r * .72), base, PLOT.z - .4 + (side ? .2 : h.r + (n === 1 ? .7 : .55))); m.rotation.y = side ? Math.PI / 2 : 0; }); }
   bow.visible = !!S.bow; if (S.bow) { const n2 = S.house; bow.scale.setScalar(n2 === 1 ? 1.9 : 2.3); bow.position.set(PLOT.x, base + (n2 === 1 ? 3.5 : 4.3), PLOT.z + (n2 === 1 ? 2.45 : 2.5)); }
 }
 // How far the house, or its scaffolding, reaches towards the camera.
@@ -194,7 +196,7 @@ function controls() {
   v.addEventListener('pointerup', end); v.addEventListener('pointercancel', end);
   addEventListener('keydown', e => { if (e.code === 'Escape' && busy()) return close(); if (busy()) return; if (/^(Arrow|Key[WASD])/.test(e.code)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } }); addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', letGo);
   $('app').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) { if (e.target === $('veil')) close(); return; } SOUND.wake(); if (!['pick', 'short', 'get', 't-sound'].includes(b.dataset.act)) SOUND.play('button', { gain: .6 }); if (b.dataset.act !== 't-restart') sure = false; ACT[b.dataset.act]?.(b.dataset, b); });
-  $('things').addEventListener('click', () => { SOUND.wake(); SOUND.play('button', { gain: .6 }); things(); }); $('menuBtn').addEventListener('click', () => { SOUND.wake(); menu(); });
+  $('things').addEventListener('click', () => { SOUND.wake(); SOUND.play('button', { gain: .6 }); things(); }); $('menuBtn').addEventListener('click', () => { SOUND.wake(); menu(); }); $('photoBtn').addEventListener('click', () => { SOUND.wake(); PHOTO.snap(); }); PHOTO.place(() => inside ? [room, room.sun] : [isle, isle.sun]);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else last = 0; }); addEventListener('pagehide', save);
 }
 
@@ -233,7 +235,7 @@ function nextGoal() {
 }
 
 // Drawing
-const eye = new Vector3(), aim = new Vector3(); let eyeSet = false, quality = 2, last = 0, slowSum = 0, slowN = 0, night = 0;
+const eye = new Vector3(), aim = new Vector3(); let eyeSet = false, quality = PACE.sharp, last = 0, night = 0;
 const SKYDAY = new Color('#bfe6f2'), SKYNIGHT = new Color('#27386b'), SEADAY = new Color('#4fbcd8'), SEANIGHT = new Color('#24508f'), SUNDAY = new Color('#fff1dc'), SUNNIGHT = new Color('#8fa8ff');
 function draw(dt) {
   const W = $('app').clientWidth, H = $('app').clientHeight, asp = W / H; ART.time.value = clock; hud();
@@ -276,14 +278,16 @@ function signs() {
   const out = !inside && !ff && !busy(); beds.forEach(b => { const s = S.beds[b.i], k = ripeness(s), y = b.g.position.y; tag('bed' + b.i, out && s && (k >= 1 || !s.water || k < 1), !s ? '' : k >= 1 ? show(CROP[s.crop].fruit) + icon('hand', 's') : !s.water ? icon('drop') : `<svg class="ringy" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle class="v" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${Math.round(k * 100)} 100" transform="rotate(-90 20 20)"/></svg>${show(CROP[s.crop].fruit, 'in')}`, b.x, y + 1.5, b.z, k >= 1 ? 'ripe' : ''); });
   folk.forEach(f => { const o = S.orders[f.i]; tag('folk' + f.i, out && neighbours() && o?.kind, o?.kind ? `${show(GOODS[o.kind])}<b>${o.n - o.g}</b>` : '', f.x, ground(f.x, f.z) + 2.5, f.z); });
   tag('plan', out && plan.visible && plotClear() && !S.build, `${icon('house')}${icon('plus', 's')}`, PLAN[0], base + 2.9, PLAN[1]); tag('home', out && S.dust && S.house && !S.bow, show('broom'), PLOT.x, base + (S.house === 1 ? 4 : 5), front()); tag('bow', out && !!S.bow, icon('hand'), PLOT.x, base + (S.house === 1 ? 5.4 : 6.6), PLOT.z + 2.4, 'ripe');
+  tag('left', out && !!S.build, S.build ? `${icon('clock')}<span class="left">${timeLeft()}</span>` : '', PLOT.x + 2.2, base + 4, PLOT.z + 3.4);
   tag('boat', out, `${icon('snowy')}${icon('coin', 's')}`, boat.position.x, 3.6, boat.position.z);
   const t = picked && S.things[picked]; tag('thing', inside && t && !busy() && !dragging, t ? `<button data-act="turn" aria-label="${T.turn}">${icon('turn')}</button><button data-act="away" aria-label="${T.away}">${icon('away')}</button>` : '', t?.x, 2.5, t?.z, 'tools2');
 }
 
+function lighten() { const l = PACE.lite; quality = PACE.sharp; for (const s of [isle, room]) { const size = s === room || l ? 1024 : 2048; s.sun.castShadow = l < 3; if (s.sun.shadow.mapSize.x !== size) { s.sun.shadow.mapSize.set(size, size); s.sun.shadow.map?.dispose(); s.sun.shadow.map = null; } } }
 function frame(t) {
   requestAnimationFrame(frame); if (stopped || document.hidden) return; const raw = last ? (t - last) / 1000 : .016; last = t; const dt = Math.min(.05, raw); tick(raw);
-  // On a slow phone the picture becomes a little coarser instead of jerky.
-  if (raw < .5) { slowSum += raw; if (++slowN === 90) { const avg = slowSum / 90; if (avg > .03 && quality > 1) quality = Math.max(1, quality - .5); slowSum = slowN = 0; } }
+  // On a slow phone the picture becomes a little lighter instead of jerky.
+  if (clock > 3 && !busy() && !ff && PACE.look(raw)) lighten();
   step(dt); draw(dt);
 }
 function begin(anew) {
@@ -291,4 +295,4 @@ function begin(anew) {
 }
 // A page kept by the browser would show old coins: it is read anew.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-if (!renderer || !MAIN) { location.replace('index.html'); } else { load(); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); controls(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame); }
+if (!renderer || !MAIN) { location.replace('index.html'); } else { load(); fox.become(MAIN.hero); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); lighten(); controls(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame); }

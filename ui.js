@@ -15,7 +15,9 @@ const studio = new THREE.Scene(), lens = new THREE.PerspectiveCamera(30, 1, .05,
 const TINTS = { flower: '#ff7f92', tulip: '#ffc531', tree: '#5fc04f', crystals: '#7fdcff', glowshroom: '#ff9fd0', moonbell: '#ff9fe0' };
 function figure(id) {
   const [kind, a, b] = id.split('.'), g = new THREE.Group();
-  if (id === 'pip' || id === 'sleep') { const f = makeFox(); dress(f, S.wear, S.boots); g.add(f); f.lid.visible = id === 'sleep'; g.rotation.y = -.35; }
+  if (id === 'pip' || id === 'sleep') { const f = makeFox(S.hero); dress(f, S.wear, S.boots); g.add(f); f.lid.visible = id === 'sleep'; g.rotation.y = -.35; }
+  else if (kind === 'hero') { g.add(makeFox(a)); g.rotation.y = -.35; }
+  else if (kind === 'face') { g.add(model(a + '.head')); g.rotation.y = -.12; }
   else if (kind === 'tool') { g.add(...makeTool(+a, +b)); g.rotation.y = -.45; }
   else if (kind === 'pack') { g.add(...makePack(+a, +(b || 0))); g.rotation.y = 3.6; }
   else if (kind === 'boot') { g.add(at3(model(id), -.2, .3, 0), at3(model(id), .2, .3, .12)); g.rotation.y = -.6; }
@@ -69,14 +71,14 @@ function hud() {
   set('fill', fill, v => { $('ring').setAttribute('stroke-dasharray', `${v} 101`); $('packNum').textContent = v + '%'; $('pack').classList.toggle('full', stuffed); $('pack').setAttribute('aria-label', T.packed(v)); });
   const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
-  set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('wish').style.visibility = $('mapBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
+  set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('wish').style.visibility = $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
   set('home', stuffed && !S.won && $('veil').hidden, v => { $('homeBtn').hidden = !v; if (v && ALOUD.includes(skillOf(S.isle, loadPart()))) VOICE.warm(); });
   const q = S.quest; set('wish', q ? q.k + q.n + (q.over || '') + S.asked : '', () => { $('wish').hidden = !q; if (!q) return; $('wish').innerHTML = show(WISHSIGN[q.k](), '') + (q.over ? icon('ok') : Array.from({ length: q.of }, (_, i) => `<u class="${i < q.n ? 'on' : ''}"></u>`).join('')) + icon('coin', 's'); $('wish').classList.toggle('done', !!q.over); $('wish').setAttribute('aria-label', `${T.wish[q.k]}: ${q.n} / ${q.of}`); });
 }
 const WISHSIGN = { meadow: () => 'flag', chest: () => 'chest', pet: () => 'heart', pile: () => 'heap.' + W.w, guest: () => 'guest.' + W.w, job: () => 'fire' };
 function labels() {
   const t = TEXT[S.lang]; const f = FAMILY[S.lang], s = NAMES[S.lang]; T = { ...t, ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = S.lang; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
-  for (const [id, i, name, cap] of [['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['homeBtn', 'fire', T.toCamp, T.cap.fire], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
+  for (const [id, i, name, cap] of [['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['homeBtn', 'fire', T.toCamp, T.cap.fire], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
   $('miniMap').setAttribute('aria-label', T.map); drawMini.open = undefined;
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }
@@ -107,7 +109,7 @@ const SHELVES = {
     return cardOf('gear', 0, [`${pic(id(next))}${cost !== undefined && id(lv) ? pic(id(lv), 'from') : ''}`, `${pips(lv, top)}${cost === undefined ? `<div class="best">${icon('cup')}</div>` : button('buy', k, cost, T[k][lv + 1])}`], T[k][next], T.does[k]); }).join('')}
     ${Object.keys(SITES).map(k => { const name = W.looks[k], found = S.found.includes(k), has = S[k]; return cardOf('gear', has, [pic(name, found ? '' : 'dark'), has ? `<div class="best">${icon('star')}</div>` : found ? button('buy', k, price(k), T.tabs[k]) : `<div class="best" role="img" aria-label="${T.hidden}">${icon(LOADSIGN[W.w])}</div>`], found ? T.tabs[k] : '?', T.does[k]); }).join('')}</div>`,
   mates: () => `<div class="cards">${Object.entries(MATES).map(([k, cost]) => S.mates[k] ? cardOf('mates', 1, [pic('mate.' + k), mateRow(k, 'tool', MATE_TOOL, n => `tool.${W.w}.${n ? n + 1 : 0}`) + mateRow(k, 'pack', MATE_PACK, n => `pack.${W.w}.${n + 1}`)], T.mates[k]) : cardOf('mates', 0, [pic('mate.' + k), button('buyMate', k, cost, T.mates[k])], T.mates[k], T.does.mate)).join('')}</div>`,
-  wear: () => `<div class="cards">${Object.entries(WEAR).map(([k, [slot, cost]]) => { const own = S.closet.includes(k), on = S.wear[slot] === k; return cardOf('wear', on, [pic('wear.' + k), own ? `<button class="price have${on ? ' on' : ''}" data-act="putOn" data-k="${k}" aria-pressed="${on}" aria-label="${on ? T.off : T.wear}: ${T.wears[k]}">${icon(on ? 'ok' : 'kids')}<small>${on ? T.takeOff : T.wearIt}</small></button>` : button('buyWear', k, cost, T.wears[k])], T.wears[k]); }).join('')}</div>`,
+  wear: () => `<button class="soft herobar" data-act="heroPage">${pic('face.' + S.hero)}${T.change}</button><div class="cards">${Object.entries(WEAR).map(([k, [slot, cost]]) => { const own = S.closet.includes(k), on = S.wear[slot] === k; return cardOf('wear', on, [pic('wear.' + k), own ? `<button class="price have${on ? ' on' : ''}" data-act="putOn" data-k="${k}" aria-pressed="${on}" aria-label="${on ? T.off : T.wear}: ${T.wears[k]}">${icon(on ? 'ok' : 'kids')}<small>${on ? T.takeOff : T.wearIt}</small></button>` : button('buyWear', k, cost, T.wears[k])], T.wears[k]); }).join('')}</div>`,
   decor: () => `<p class="tip">${icon('hand')}${T.playHere}</p><div class="cards">${Object.entries(DECOR).map(([k, cost]) => cardOf('decor', S.decor[k], [pic('decor.' + k), S.decor[k] ? `<button class="price have" data-act="putDecor" data-k="${k}" aria-label="${T.put}: ${T.decors[k]}">${icon('hand')}<small>${T.move}</small></button>` : button('buyDecor', k, cost, T.decors[k])], T.decors[k])).join('')}</div>`
 };
 // The shop has two halves. What makes Pip stronger is green with an arrow up; what is only for joy is pink with a smile.
@@ -175,8 +177,7 @@ const BOOK = {
 };
 let page = 'friends';
 function album(which = page) { page = which; sheet(`<nav class="tabs" style="margin-right:56px">${Object.entries({ friends: 'heart', treasures: 'gift', skillStars: 'star', cup: 'cup' }).map(([k, i]) => `<button data-act="book" data-k="${k}" aria-pressed="${k === page}" aria-label="${T[k]}">${icon(i)}</button>`).join('')}</nav>${BOOK[page]()}`, 'wide'); $('sheet').setAttribute('aria-label', T.album); }
-function menu() { sheet(`<div class="menu"><button data-act="mute" aria-pressed="${F.sound}" aria-label="${F.sound ? T.soundOn : T.soundOff}">${icon(F.sound ? 'loud' : 'quiet')}</button>${F.kids.length > 1 ? `<button data-act="whoAsk" aria-label="${T.who}">${icon('kids')}</button>` : ''}<button data-act="grown">${icon('people')}${T.grown}</button></div><h4>${icon('globe')}</h4>${tongues()}`); $('sheet').setAttribute('aria-label', T.menu); }
-function askTongue() { F.spoke = 1; saveF(); sheet(`<h2>${T.langs} / <span lang="${native}">${TEXT[native].langs}</span></h2>${tongues()}`); asking = true; }
+function menu() { sheet(`<div class="menu"><button data-act="mute" aria-pressed="${F.sound}" aria-label="${F.sound ? T.soundOn : T.soundOff}">${icon(F.sound ? 'loud' : 'quiet')}</button>${F.kids.length > 1 ? `<button data-act="whoAsk" aria-label="${T.who}">${icon('kids')}</button>` : ''}<button data-act="heroPage" aria-label="${T.change}">${pic('face.' + S.hero)}<span>${T.change}</span></button><button data-act="grown">${icon('people')}${T.grown}</button></div><h4>${icon('globe')}</h4>${tongues()}`); $('sheet').setAttribute('aria-label', T.menu); }
 function evening() {
   bedtime = true; save(); const own = S.own.filter(g => g.last !== dayKey());
   sheet(`<div class="happy">${icon('moon', 'huge')}${pic('sleep')}<p class="sr">${T.evening}. ${T.eveningText}</p><p class="nums"><span>${icon('learn')}${S.day.jobs}</span><span>${icon('coin')}+${S.day.coins}</span></p></div>

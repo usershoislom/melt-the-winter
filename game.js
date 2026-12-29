@@ -161,7 +161,7 @@ const elderPay = () => 3 + 2 * W.w;
 
 // Drawing one frame
 const DUSK = ['#e79a78', '#7d83b8', '#ff9d5c'].map(c => new Color(c)); let dusk = 0;
-const eye = new Vector3(), aim = new Vector3(); let eyeSet = false, quality = 2, sitting = 0;
+const eye = new Vector3(), aim = new Vector3(); let eyeSet = false, quality = PACE.sharp, sitting = 0;
 const rings = Array.from({ length: 3 }, () => glow(new THREE.TorusGeometry(1, .05, 8, 40), '#ffffff', .4)), ghosts = new Set();
 function draw(dt) {
   const p = smooth(1 - left()), wide = $('app').clientWidth, H = $('app').clientHeight; ART.time.value = clock;
@@ -292,7 +292,12 @@ function begin(s, byBoat) {
   if (remain() <= 0) evening();
 }
 
-let pace = .016, before = 0, saved = 0, counted = 0, spentTime = 0, slowed = false, postTurn = 0;
+// Puts the step that PACE has chosen into the picture.
+function lighten() {
+  const l = PACE.lite, size = l ? 1024 : 2048; quality = PACE.sharp; slowed = l > 0; sun.castShadow = l < 3; snow.forEach(t => { t.castShadow = l < 2; });
+  if (!slowed) sun.shadow.autoUpdate = true; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.needsUpdate = true; }
+}
+let pace = .016, before = 0, saved = 0, slowed = false, postTurn = 0;
 function frame(now) {
   const raw = (now - before) / 1000; before = now; tick(raw);
   // Uneven frame times are evened out a little, so that running looks steady.
@@ -301,7 +306,7 @@ function frame(now) {
   if (++postTurn % 15 === 0) { const k = postTurn / 15 % posts.length; paintPost(posts[k], percent(k)); }
   if (sail3.on) { if ($('veil').hidden) stepSea(dt); if (sail3.on) drawSea(dt); } else draw(dt); guide();
   // Slower phones get a lighter picture, fast ones a sharper one.
-  if (raw < .5 && now > settled) { counted++; spentTime += raw; if (counted === 90) { const f = spentTime / counted; if (f > .03) { slowed = true; if (quality > 1.5) quality -= .5; else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } else if (quality > 1) quality = 1; else if (snow[0].castShadow) snow.forEach(t => { t.castShadow = false; }); else sun.castShadow = false; } else if (f < .0185 && !slowed && quality < Math.min(3, devicePixelRatio || 1)) quality += .5; counted = spentTime = 0; } }
+  if (now > settled && $('veil').hidden && PACE.look(raw)) lighten();
   requestAnimationFrame(frame);
 }
 // A tap on the fire, on an animal, a helper or the grown-up fox: each one answers.
@@ -327,7 +332,7 @@ function controls() {
   });
   $('veil').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { SOUND.wake(); ACT[b.dataset.act](b.dataset, b); } });
   $('veil').addEventListener('submit', familySubmit); $('veil').addEventListener('input', familyInput); $('veil').addEventListener('change', familyInput);
-  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
+  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['photoBtn', () => PHOTO.snap()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
   $('homeBtn').onclick = () => { SOUND.wake(); if (toCamp() < 3.4) openJob(); else homeward = true; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
   // A page kept by the browser would not know what happened on the home island: it is read anew.
@@ -346,12 +351,12 @@ async function warmUp() {
 function boot() {
   const old = store.get(FIRSTKEY); loadFamily(old?.v ? old : null); $('fade').innerHTML = icon('snow');
   if (!renderer) { S = fresh(); S.lang = F.lang; T = { ...TEXT[F.lang], ...TEXT[F.lang].on[0], ...FAMILY[F.lang] }; $('fade').classList.remove('on'); sheet(`<p>${T.noGl}</p>`, '', true); return; }
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; SOUND.set(F.sound, F.sounds, F.vol);
-  begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF();
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; lighten(); SOUND.set(F.sound, F.sounds, F.vol);
+  begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF(); PHOTO.place(() => [scene, sun]);
   // Back from the home island: the boat is at sea beside it.
   if (location.hash === '#sea') { history.replaceState(null, '', location.pathname + location.search); if (!bedtime) { $('veil').hidden = true; openSea(-1, HOME); return warmUp(); } }
   warmUp();
-  if (F.kids.length > 1) askWho(); else if (!F.spoke && native !== 'en' && $('veil').hidden) askTongue();
+  if (!F.hi) welcome(); else if (F.kids.length > 1) askWho();
 }
 // The first picture shows the loading sign; the work starts right after it.
 requestAnimationFrame(() => setTimeout(boot, 30));

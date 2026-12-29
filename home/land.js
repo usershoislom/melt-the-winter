@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let clock = 0, renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.localClippingEnabled = true; } catch { renderer = null; }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.localClippingEnabled = true; } catch { renderer = null; }
 const camera = new THREE.PerspectiveCamera(42, 1, .4, 200);
 // Two scenes: the island and the inside of the house. Pip and the sparks move from one to the other.
 function stage(sky, ground, shadowSize, reach) {
@@ -29,16 +29,13 @@ const heights = new Map(), spot = (i, j) => [(i - (NI - 1) / 2 + (j & 1 ? .25 : 
 function tileAt(x, z) { const jj = Math.round(z / ROW + (NJ - 1) / 2); let best = 1e9, a = 0; for (let j = jj - 1; j <= jj + 1; j++) { const i = Math.round(x / WIDE + (NI - 1) / 2 - (j & 1 ? .25 : -.25)), [px, pz] = spot(i, j), d = (px - x) ** 2 + (pz - z) ** 2; if (d < best) { best = d; a = j * NI + i; } } return a; }
 const ground = (x, z) => heights.get(tileAt(x, z)) ?? -.4;
 
-const NOISE = `
-float hash2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float noise2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}`;
 const DUST = { uLow: { value: new Color('#b9a78f') }, uHigh: { value: new Color('#efe6d6') }, uTool: { value: new THREE.Vector4(0, 0, 1, 0) } };
 function grounded(id, material, vert, frag, normal = '') {
   material.customProgramCacheKey = () => id;
   material.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: ART.time }, DUST);
+    Object.assign(s.uniforms, { uTime: ART.time, uGrain: ART.grain }, DUST);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime;${vert[0]}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert[1]}\nvW=transformed;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime;uniform vec3 uLow,uHigh;uniform vec4 uTool;${frag[0]}${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime;uniform vec3 uLow,uHigh;uniform vec4 uTool;${DOTS}${frag[0]}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat px=length(fwidth(vW.xz)),fine=1.-smoothstep(.02,.09,px),mid=1.-smoothstep(.1,.4,px);${frag[1]}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`);
   };
   return material;
@@ -64,10 +61,11 @@ const grassy = [];   // free grass tiles, for flowers
 vec2 al=abs(vL);float hd=max(al.x,al.x*.5+al.y*.866)/.866,n1=noise2(vW.xz*1.1),n2=noise2(vW.xz*3.3+5.),n3=noise2(vW.xz*23.);diffuseColor.rgb=vCol;
 if(vKind<.5){float blades=noise2(vec2(vW.x*31.+n2*3.,vW.z*11.))*.6+noise2(vec2(vW.x*13.,vW.z*37.+n1*4.))*.4;diffuseColor.rgb*=1.+(n2-.5)*.14*mid+(blades-.5)*.36*fine;}else diffuseColor.rgb*=1.+(n2-.5)*.12*mid+(n3-.5)*.18*fine;
 diffuseColor.rgb*=1.-.13*smoothstep(.86,1.,hd)*mid;`]);
-  isle.add(tiles(hexShape([[0, 0, 0], [.9, 0, .02], [1, -.055, .9], [1, -1.7, 1.57]]), mat, { aXZ: [new Float32Array(xz), 2], aG: [new Float32Array(gs), 1], aCol: [new Float32Array(col), 3], aKind: [new Float32Array(kind), 1] }, gs.length));
+  // Figures are drawn first, then the ground, then the sea: nothing is painted where it cannot be seen.
+  const land = tiles(hexShape([[0, 0, 0], [.9, 0, .02], [1, -.055, .9], [1, -1.7, 1.57]]), mat, { aXZ: [new Float32Array(xz), 2], aG: [new Float32Array(gs), 1], aCol: [new Float32Array(col), 3], aKind: [new Float32Array(kind), 1] }, gs.length); land.renderOrder = 2; isle.add(land);
 }
 const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48).rotateX(-Math.PI / 2), grounded('sea', new THREE.MeshStandardMaterial({ color: '#4fbcd8', roughness: .3 }), ['', ''], ['', 'float w1=noise2(vW.xz*.35+uTime*.12),w2=noise2(vW.xz*1.3-uTime*.25);diffuseColor.rgb*=.93+.12*w1+.08*(w2-.5)*mid+.25*smoothstep(.76,.82,w1*.55+w2*.45)*mid;'], 'normal=normalize(normal+(viewMatrix*vec4((w2-.5)*.25*mid,0.,(w1-.5)*.25*mid,0.)).xyz);'));
-sea.position.y = -.35; sea.receiveShadow = true; isle.add(sea);
+sea.position.y = -.35; sea.receiveShadow = true; sea.renderOrder = 3; isle.add(sea);
 
 // The dust on the floor: small tiles, each with its own depth. D0 is how deep it was laid, D what is left.
 const DHEX = .3, DW = DHEX * Math.sqrt(3), DR = DHEX * 1.5, DI = 24, DJ = 19, DN = DI * DJ, D = new Float32Array(DN), D0 = new Float32Array(DN), DX = new Float32Array(DN * 2);
