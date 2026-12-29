@@ -63,7 +63,7 @@ header{position:absolute;inset:0 0 auto;padding:calc(10px + var(--t)) calc(12px 
 .tag .pc i{position:absolute;inset:0 auto 0 0;background:#8fd07f}
 .tag .pc u{position:absolute;inset:0;text-decoration:none;font:700 12px/15px "Balsamiq Sans","Comic Neue",sans-serif}
 .lockrow{display:flex;align-items:center;gap:3px}.lockrow .i{width:18px;height:18px}.lockrow img.mini{width:26px;height:26px}
-#app.atsea header,#app.atsea #left,#app.atsea #pack,#app.atsea #shopBtn,#app.atsea #homeBtn,#app.atsea #bookBtn{display:none!important}
+#app.atsea header,#app.atsea #left,#app.atsea #pack,#app.atsea #shopBtn,#app.atsea #homeBtn,#app.atsea #bookBtn,#app.atsea #photoBtn{display:none!important}
 .world{position:relative;width:min(100%,560px,64dvh);aspect-ratio:112/136;margin:0 auto 8px;border-radius:24px;overflow:hidden}
 .world canvas{position:absolute;inset:0;width:100%;height:100%}
 .world .spot{position:absolute;transform:translate(-50%,-50%);width:31%;height:22%;background:none;padding:0;display:grid;align-items:end;justify-items:center}
@@ -72,7 +72,7 @@ header{position:absolute;inset:0 0 auto;padding:calc(10px + var(--t)) calc(12px 
 .world .spot:focus-visible{outline-offset:-4px;border-radius:20px}
 .world .spot.home{width:13%;height:12%;place-items:center;z-index:1}.world .spot.home .tag{margin:0;padding:0;background:none;box-shadow:none}.world .spot.home b{display:none}.world .spot.home .i{width:clamp(26px,7vw,36px);height:clamp(26px,7vw,36px)}.tag.home .i{width:24px;height:24px}#seaTags .tag.home{min-width:0}.spot.new .tag{animation:bob 1.2s infinite}
 .pinned{position:absolute;width:38px;height:38px;margin:-30px 0 0 -19px;pointer-events:none;animation:bob 1.4s infinite}
-.foxmark{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 1px #0005)}
+.foxmark{width:100%;height:100%;display:block;border-radius:50%;background:#fff;border:2.500px solid var(--ink);box-shadow:0 2px 2px #0005;overflow:hidden}.foxmark img{width:100%;height:100%;object-fit:contain}
 @keyframes bob{50%{transform:translateY(-6px)}}
 .worldcount{justify-content:center;margin:0}
 .maptabs{margin-right:56px}
@@ -94,8 +94,8 @@ header{position:absolute;inset:0 0 auto;padding:calc(10px + var(--t)) calc(12px 
 .bigb .i{width:50px;height:50px}
 #homeBtn{left:calc(128px + var(--l));background:var(--paper);box-shadow:0 5px 0 #14324a40;animation:nudge 1.2s infinite}
 #shopBtn{right:calc(14px + var(--r));background:var(--sun);box-shadow:0 5px 0 #c98500}
-#shopBtn.new:after{content:"";position:absolute;right:-5px;top:-5px;width:24px;height:24px;border-radius:50%;background:var(--coral);border:4px solid var(--paper)}
-#shopBtn.new{animation:nudge 1.3s infinite}
+/* Something can be bought: the shop hops twice and is still again, nothing covers its picture. */
+#shopBtn.new{animation:nudge 1.3s 2}
 @keyframes nudge{0%,55%,100%{transform:none}70%{transform:scale(1.09)}85%{transform:scale(.97)}}
 #toast{position:absolute;left:50%;top:calc(128px + var(--t));transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 150px);background:var(--paper);border-radius:26px;padding:6px 18px 6px 10px;font-weight:700;font-size:28px;line-height:1.1;box-shadow:0 4px 0 #14324a40;pointer-events:none;transition:opacity .25s;z-index:3}
 #toast img,#toast .i{width:58px;height:58px}
@@ -412,6 +412,19 @@ select{font:inherit;color:inherit;background:#fff;border:3px solid var(--line);b
 .pins i.on{background:var(--ink)}
 .small{font-size:15px;color:#4d6273;margin:14px 0 0}
 .forgrown{display:flex;gap:10px;background:var(--sand);border-radius:16px;padding:10px 14px;margin:12px 0 0;text-align:left;line-height:1.35}
+h2.mid{display:block}h2.mid .i{display:block;margin:0 auto}.mid{text-align:center;margin-left:0!important;margin-right:0!important}h2.mid .i{width:54px;height:54px}
+.steps3{display:flex;justify-content:center;gap:10px;margin:2px 0 12px}.steps3 i{width:14px;height:14px;border-radius:50%;background:var(--line)}.steps3 i.on{width:34px;border-radius:8px;background:var(--green)}.steps3 i.was{background:var(--green)}
+.flags{display:grid;grid-template-columns:1fr 1fr;gap:12px}.flags button{display:grid;justify-items:center;gap:0;background:#fff;border:4px solid var(--line);border-radius:26px;padding:4px 6px 12px;font-size:20px}.flags button:last-child:nth-child(odd){grid-column:1/3}.flags .i{width:104px;height:88px}
+.flags button[aria-pressed=true],.heroes button[aria-pressed=true]{border-color:var(--green);background:#e4f4dd}
+.naming{display:grid;grid-template-columns:1fr 72px;gap:10px}.naming input{font:700 26px/1 "Balsamiq Sans","Comic Neue",sans-serif;color:var(--ink);text-align:center;height:72px;border-radius:22px;border:4px solid var(--green);background:#fff;padding:0 10px;min-width:0;width:100%}.dice{background:var(--sand);border-radius:22px;padding:0;display:grid;place-items:center}.dice .i{width:46px;height:46px}.dice:active .i{transform:rotate(90deg)}
+.nicks{justify-content:center;margin-top:14px}.nicks button{font-size:19px;min-height:48px;padding:4px 16px}
+.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.heroes button{display:grid;justify-items:center;gap:2px;background:#fff;border:4px solid var(--line);border-radius:24px;padding:4px 2px 8px;font-size:18px;min-width:0}.heroes img{width:100%;aspect-ratio:1;object-fit:contain;min-height:0}
+.herobar{margin:10px 0 12px;width:auto;padding:4px 18px 4px 8px}.herobar img,.menu img{width:48px;height:48px;object-fit:contain}
+.photo{display:grid;gap:12px;justify-items:center;padding-top:44px;position:relative}#photoPic{display:block;width:auto;max-width:100%;height:min(54vh,calc((100vw - 40px)*1.11));aspect-ratio:.9;border-radius:14px;box-shadow:0 6px 18px #14324a50;transform:rotate(-1.5deg)}
+.flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:flash .5s forwards}@keyframes flash{to{opacity:0;visibility:hidden}}
+.tints{display:flex;gap:10px}.tints button{width:52px;height:52px;padding:0;border-radius:50%;border:4px solid;display:grid;place-items:center}.tints button[aria-pressed=true]{outline:4px solid var(--green)}.tints .i{width:30px;height:30px}
+.photo .two{display:grid;grid-template-columns:auto 1fr;gap:10px;width:100%}.photo .two button{margin:0;min-height:58px;justify-content:center}.photo .two .i{width:30px;height:30px}
+@media(max-height:460px){.flags{grid-template-columns:repeat(5,1fr)}.flags button:last-child:nth-child(odd){grid-column:auto}.flags .i{width:70px;height:60px}.heroes{grid-template-columns:repeat(6,1fr)}#side{grid-template-columns:1fr 1fr}.photo{grid-template-columns:auto 1fr;padding-top:0}.flags button{font-size:16px}#photoPic{height:calc(100vh - 60px);grid-row:1/4}.tints{justify-self:start;gap:6px;margin-left:8px}.tints button{width:44px;height:44px}}
 #fade{position:absolute;inset:0;background:#dff1fa;opacity:0;pointer-events:none;transition:opacity .4s;display:grid;place-items:center;z-index:6}
 #fade.on{opacity:1}
 #fade .i{width:110px;height:110px;animation:spin 3s linear infinite}
@@ -432,7 +445,7 @@ select{font:inherit;color:inherit;background:#fff;border:3px solid var(--line);b
   <div id="left"><div id="wish" role="img" hidden></div>
     <div id="mini" style="visibility:hidden"><button id="miniMap"><canvas id="miniCv" width="232" height="232"></canvas><i id="me"></i></button><button id="fold"></button></div></div>
   <div id="seaTags"></div>
-  <div id="side"><button class="round" id="menuBtn"></button><button class="round" id="mapBtn"></button><button class="round" id="bookBtn"></button></div>
+  <div id="side"><button class="round" id="menuBtn"></button><button class="round" id="mapBtn"></button><button class="round" id="bookBtn"></button><button class="round" id="photoBtn"></button></div>
   <button id="pack"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="50" r="44" fill="#fffaf0"/><circle cx="52" cy="50" r="44" fill="none" stroke="#d5e6ee" stroke-width="9"/><circle id="ring" cx="52" cy="50" r="44" fill="none" stroke="#38b6e0" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 101" transform="rotate(-90 52 50)"/></svg><img alt="" id="packPic"><b id="packNum">0%</b></button>
   <button id="homeBtn" class="bigb" hidden></button>
   <button id="shopBtn" class="bigb"></button>
@@ -465,6 +478,8 @@ select{font:inherit;color:inherit;background:#fff;border:3px solid var(--line);b
 <script src="quiz.js"></script>
 <script src="quiz-voice.js"></script>
 <script src="family.js"></script>
+<script src="welcome.js"></script>
+<script src="photo.js"></script>
 <script src="land.js"></script>
 <script src="world.js"></script>
 <script src="life.js"></script>

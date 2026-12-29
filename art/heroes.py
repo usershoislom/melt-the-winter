@@ -44,6 +44,68 @@ def pip():
         a.clay(R(FOX, (0, 0, 0), (0, -.24, 0), .085, .065), E(INK, (0, -.29, .01), (.08, .075, .08)), P(INK, (0, -.3, 0), (.14, .11, .14), .12), k=.05)
 
 
+def cast():
+    """The other heroes a child can choose. They share Pip's size, joints and place of the eyes, so that all clothes fit."""
+    def hero(name, fur, light, paw, head, tail, belly=None, arm=None, leg=None, body=(), nose=INK, cheeks='#ffb39a', whiskers=None, muzzle=1):
+        arm, leg, f = arm or fur, leg or fur, lambda part, cell, **o: Figure(f'{name}.{part}', cell, ground=part == 'body', **o)
+        b = f('body', .038, reach=.3)
+        b.clay(E(fur, (0, .5, 0), (.33, .3, .3)), E(fur, (0, .78, 0), (.25, .28, .23)), P(belly or light, (0, .52, .26), (.24, .32, .2), .12), *body, k=.09)
+        h = f('head', .031, reach=.3)
+        h.clay(E(fur, (0, .02, 0), (.45, .38, .37)), E(fur, (0, .14, -.04), (.4, .3, .33)), *[E(fur, (s * .3, -.12, .1), (.18, .16, .2)) for s in (-1, 1)],
+               *([E(light, (0, -.14, .33), (.175, .12, .17)), E(light, (0, -.24, .22), (.15, .07, .14)), P(light, (0, -.13, .4), (.17, .12, .22), .12)] if muzzle else []), *head(),
+               *[P(cheeks, (s * .3, -.075, .3), (.075, .05, .12), .5) for s in (-1, 1)], k=.06, blur=.008)
+        h.eyes(.055, .345, .165, .068, 1.3, tilt=.2)
+        if muzzle:
+            h.ball(nose, (0, -.075, .49), (.056, .042, .038), gloss=1).ball(WHITE, (.016, -.057, .522), (.013, .009, .007), u=8, v=5, glow=.8).smile(-.17, .482, .085, .011, .5)
+        if whiskers:
+            for s in (-1, 1):
+                for i, (y, z) in enumerate([(-.13, .4), (-.165, .385)]):
+                    h.tube(whiskers, [(s * .14, y, z), (s * .27, y + .01 - i * .04, z + .02), (s * .38, y + .02 - i * .07, z - .02)], .006, 5, end=.002)
+        lid = f('lid', .03, ao=0)
+        for s in (-1, 1):
+            lid.ball(LID.get(name, fur), (s * .165, .055, .347), (.08, .1, .052), (0, s * .35, 0), 14, 8, tex=FUR)
+        t = f('tail', .038, reach=.3)
+        tail(t)
+        for s, n in ((-1, 'L'), (1, 'R')):
+            l = f('leg' + n, .034, reach=.2)
+            l.clay(R(leg, (0, .02, 0), (0, -.13, 0), .13, .1), E(paw, (0, -.225, .05), (.12, .075, .165)), P(paw, (0, -.24, 0), (.2, .13, .3), .12), k=.05)
+            a = f('arm' + n, .032, reach=.2)
+            a.clay(R(arm, (0, 0, 0), (0, -.24, 0), .085, .068), E(paw, (0, -.29, .01), (.08, .075, .08)), P(paw, (0, -.3, 0), (.14, .11, .14), .12), k=.05)
+        return h
+
+    def stripe(c, y, z, w):
+        return P(c, (0, y, z), (w, .035, .16), .25)
+
+    both = lambda fn: [x for s in (-1, 1) for x in fn(s)]
+    # A lop-eared snow bunny in lilac grey.
+    h = hero('bunny', '#c9bfe0', '#ffffff', '#ffffff', lambda: both(lambda s: [R('#c9bfe0', (s * .2, .28, -.02), (s * .36, .84, -.08), .125, .085, 1.7), P('#ffb7c6', (s * .285, .6, .07), (.06, .27, .09), .25, (0, 0, -s * .28)), P('#ffffff', (s * .165, .06, .33), (.15, .17, .2), .3)]) + [R('#c9bfe0', (0, .34, .12), (.03, .47, .17), .08, .02)],
+             lambda t: t.clay(E('#ffffff', (0, .02, -.07), (.17, .17, .16)), E('#ffffff', (.05, .1, -.13), (.1, .1, .1)), k=.05), nose='#ff8fa3', whiskers='#a79cc4')
+    h.box('#ffffff', (0, -.215, .475), (.062, .06, .02), bevel=.01)
+    # A brown bear with a honey muzzle.
+    hero('bear', '#9a6238', '#f0cf9f', '#6f4425', lambda: both(lambda s: [E('#9a6238', (s * .34, .36, -.02), (.16, .16, .1)), P('#f0cf9f', (s * .34, .355, .07), (.095, .095, .07), .2)]) + [R('#9a6238', (0, .32, .1), (-.05, .43, .17), .08, .02), R('#9a6238', (.05, .32, .08), (.04, .42, .14), .07, .02)],
+         lambda t: t.clay(E('#9a6238', (0, .0, -.05), (.12, .12, .12)), k=.05))
+    # A ginger-free cat: slate blue with darker stripes and a white bib.
+    BL, BD = '#6f8fb5', '#48658c'
+    hero('cat', BL, '#ffffff', '#ffffff', lambda: both(lambda s: [R(BL, (s * .27, .24, -.01), (s * .36, .56, -.03), .17, .03, 1.7), P('#ffb7c6', (s * .325, .4, .09), (.07, .12, .08), .25, (0, 0, -s * .25)), P(BD, (s * .44, -.02, .05), (.1, .025, .2), .25), P(BD, (s * .44, .07, .02), (.1, .022, .2), .25)]) + [P(BD, (x, .33, .22), (.026, .12, .2), .25) for x in (-.09, 0, .09)],
+         lambda t: t.clay(*[R(c, a, b, ra, rb) for c, a, b, ra, rb in [(BL, (0, 0, 0), (0, .02, -.2), .075, .08), (BL, (0, .02, -.2), (0, .16, -.36), .08, .08), (BL, (0, .16, -.36), (0, .4, -.42), .08, .08), (BL, (0, .4, -.42), (0, .62, -.36), .08, .085)]], *[P(BD, (0, y, z), (.2, .035, .2), .25) for y, z in [(.12, -.34), (.27, -.4), (.42, -.42)]], P('#ffffff', (0, .66, -.35), (.2, .11, .2), .14), k=.05),
+         body=[P(BD, (s * .3, y, -.02), (.1, .025, .2), .25) for s in (-1, 1) for y in (.45, .56, .67)], nose='#ff8fa3', whiskers='#3b5476')
+    # A panda.
+    BK = '#343a4c'
+    hero('panda', '#ffffff', '#ffffff', BK, lambda: both(lambda s: [E(BK, (s * .33, .36, -.02), (.155, .155, .1)), P(BK, (s * .18, .035, .33), (.125, .15, .16), .1, (0, 0, s * .5))]),
+         lambda t: t.clay(E('#ffffff', (0, .0, -.05), (.12, .12, .12)), k=.05), belly='#ffffff', arm=BK, leg=BK, body=[P(BK, (0, .84, 0), (.36, .13, .34), .12)])
+    # A green little dinosaur with a yellow belly and soft orange plates.
+    GR, OR = '#5dbb63', '#ff9a3d'
+    plates = lambda pts: [E(OR, (0, y, z), (.045, r, r), (a, 0, 0), k=.02) for y, z, r, a in pts]
+    h = hero('dino', GR, '#fff0b3', '#4aa352', lambda: [E(GR, (0, -.13, .3), (.25, .17, .22)), P('#fff0b3', (0, -.24, .33), (.26, .1, .3), .15), *plates([(.45, .06, .12, 0), (.42, -.16, .13, 0), (.24, -.34, .13, 0), (.02, -.38, .11, 0)]), *[P('#3f9a48', (s * x, y, z), (.05, .05, .08), .25) for s in (-1, 1) for x, y, z in [(.33, .2, .15), (.24, .3, .16), (.4, .08, .1)]]],
+             lambda t: t.clay(*[R(GR, a, b, ra, rb) for a, b, ra, rb in [((0, .03, .02), (0, .0, -.2), .19, .16), ((0, .0, -.2), (0, .04, -.44), .16, .1), ((0, .04, -.44), (0, .18, -.64), .1, .03)]], *plates([(.19, -.16, .09, 0), (.17, -.35, .08, 0), (.2, -.52, .06, 0)]), k=.05), muzzle=0, belly='#fff0b3', body=[E(OR, (0, .8, -.24), (.04, .1, .1), k=.02)])
+    h.smile(-.17, .5, .13, .012, .5)
+    for s in (-1, 1):
+        h.ball('#2e6d38', (s * .07, -.055, .505), (.018, .024, .014), u=8, v=6)
+
+
+LID = {'panda': '#343a4c'}
+
+
 def wardrobe():
     f = lambda n, **o: Figure('wear.' + n, o.pop('cell', .03), ground=False, reach=.25, **o)
     s = f('scarf')
@@ -373,4 +435,4 @@ def elder():
     c.clay(E('#8a5a3a', (0, 1.53, .02), (.33, .11, .33)), E('#a5714a', (0, 1.5, .27), (.2, .035, .16), (.25, 0, 0)), E('#a5714a', (0, 1.64, .02), .035), *[P('#6f452a', (x * .13, 1.6, 0), (.02, .1, .4), .3) for x in (-1, 0, 1)], k=.03, tex=CLOTH)
 
 
-MAKERS = [pip, wardrobe, friends, more_friends, helpers, elder, runaways]
+MAKERS = [cast, pip, wardrobe, friends, more_friends, helpers, elder, runaways]

@@ -10,7 +10,7 @@ const PICSIZE = 256, shots = {}, studio = new THREE.Scene(), lens = new THREE.Pe
 { const key = new THREE.DirectionalLight('#fff4e0', 2.7), back = new THREE.DirectionalLight('#cfe6ff', 1.1); key.position.set(-3, 5, 6); back.position.set(4, 3, -4); studio.add(new THREE.HemisphereLight('#ffffff', '#b9cfc2', 1.6), key, back); }
 function figure(id) {
   const g = new THREE.Group();
-  if (id === 'pip') g.add(makeFox()); else if (id === 'gift') g.add(makeGift()); else if (id === 'broom') { const m = model('tool.1.1'); m.rotation.set(.75, .5, 0); g.add(m); g.rotation.z = -.8; return group(g); }
+  if (id === 'pip') g.add(makeFox(MAIN?.hero)); else if (id === 'gift') g.add(makeGift()); else if (id === 'broom') { const m = model('tool.1.1'); m.rotation.set(.75, .5, 0); g.add(m); g.rotation.z = -.8; return group(g); }
   else if (id === 'boat') g.add(...boat.children.map(m => m.clone())); else g.add(model(id, TINTS[id]));
   if (id === 'home.carrot') g.children[0].rotation.z = -.5; if (id === 'home.log') g.children[0].rotation.y = .5;
   g.rotation.y = id === 'boat' ? .75 : id === 'home.log' ? 0 : id === 'home.bundle' ? -.6 : -.45; return g;
@@ -55,12 +55,12 @@ function hud() {
   set('coins', S.coins, old => { $('coins').textContent = S.coins; if (old !== undefined) bump($('purse')); });
   set('logs', S.logs, old => { $('wood').innerHTML = `${pic('home.bundle')}<span>${Math.floor(S.logs / 10)}</span>${pic('home.log')}<span>${S.logs % 10}</span>`; $('wood').setAttribute('aria-label', `${T.log}: ${S.logs}`); if (old !== undefined) bump($('wood')); });
   set('crop', S.carrot + '/' + S.gourd + inside, old => { $('crop').hidden = inside || !S.carrot && !S.gourd; $('crop').innerHTML = (S.carrot ? `${pic('home.carrot')}<span>${S.carrot}</span>` : '') + (S.gourd ? `${pic('gourd')}<span>${S.gourd}</span>` : ''); if (old !== undefined) bump($('crop')); });
-  const b = S.build, on = b && !ff; set('site', b ? b.to + (on ? 1 : 0) : '', () => { $('site').hidden = !b; if (b) $('site').innerHTML = `${pic(b.to === 1 ? 'home.hut' : 'house')}<div>${icon(b.to === 1 ? 'clock' : 'sun')}<i><b id="siteBar"></b></i>${on && b.to === 1 ? '' : icon(b.to === 1 ? 'ok' : 'moon')}</div>${on ? `<button data-act="skip">${icon('ff')}<span>${T.skip}<small>${T.skipNote}</small></span></button>` : ''}`; });
-  if (b) $('siteBar').style.width = Math.round(progress() * 100) + '%';
+  const b = S.build, on = b && !ff; set('site', b ? b.to + (on ? 1 : 0) : '', () => { $('site').hidden = !b; if (b) $('site').innerHTML = `${pic(b.to === 1 ? 'home.hut' : 'house')}<div>${icon(b.to === 1 ? 'clock' : 'sun')}<i><b id="siteBar"></b></i><span class="left" id="siteLeft" role="timer"></span></div>${on ? `<button data-act="skip">${icon('ff')}<span>${T.skip}<small>${T.skipNote}</small></span></button>` : ''}`; });
+  if (b) { $('siteBar').style.width = Math.round(progress() * 100) + '%'; set('left', timeLeft(), () => { $('siteLeft').textContent = timeLeft(); }); }
   const sweeping = inside && dustLeft > 0; set('dust', sweeping ? Math.round((1 - dustLeft / dustFull) * 100) : '', () => { $('sweep').hidden = !sweeping; if (sweeping) { if (!$('sweep').firstChild) $('sweep').innerHTML = `${pic('broom')}<i><b></b></i>`; $('sweep').querySelector('b').style.width = shown.dust + '%'; } });
   set('in', inside ? 1 : 0, () => { $('things').hidden = !inside; });
 }
 function labels() {
-  T = TEXT[F.lang] || TEXT.en; document.documentElement.lang = F.lang === 'pt' ? 'pt-BR' : F.lang; document.title = T.title; shown = {}; $('things').innerHTML = `${icon('sofa')}<span>${T.furnish}</span>`; $('menuBtn').innerHTML = icon('wrench'); $('menuBtn').setAttribute('aria-label', T.menu); $('view').setAttribute('aria-label', T.title);
+  T = TEXT[F.lang] || TEXT.en; document.documentElement.lang = F.lang === 'pt' ? 'pt-BR' : F.lang; document.title = T.title; shown = {}; $('things').innerHTML = `${icon('sofa')}<span>${T.furnish}</span>`; $('menuBtn').innerHTML = icon('wrench'); $('menuBtn').setAttribute('aria-label', T.menu); $('photoBtn').innerHTML = icon('camera'); $('photoBtn').setAttribute('aria-label', PHOTO.text().photo); $('view').setAttribute('aria-label', T.title);
   if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }

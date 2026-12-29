@@ -332,7 +332,7 @@ function controls() {
   });
   $('veil').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { SOUND.wake(); ACT[b.dataset.act](b.dataset, b); } });
   $('veil').addEventListener('submit', familySubmit); $('veil').addEventListener('input', familyInput); $('veil').addEventListener('change', familyInput);
-  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
+  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['photoBtn', () => PHOTO.snap()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
   $('homeBtn').onclick = () => { SOUND.wake(); if (toCamp() < 3.4) openJob(); else homeward = true; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
   // A page kept by the browser would not know what happened on the home island: it is read anew.
@@ -352,11 +352,11 @@ function boot() {
   const old = store.get(FIRSTKEY); loadFamily(old?.v ? old : null); $('fade').innerHTML = icon('snow');
   if (!renderer) { S = fresh(); S.lang = F.lang; T = { ...TEXT[F.lang], ...TEXT[F.lang].on[0], ...FAMILY[F.lang] }; $('fade').classList.remove('on'); sheet(`<p>${T.noGl}</p>`, '', true); return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; lighten(); SOUND.set(F.sound, F.sounds, F.vol);
-  begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF();
+  begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF(); PHOTO.place(() => [scene, sun]);
   // Back from the home island: the boat is at sea beside it.
   if (location.hash === '#sea') { history.replaceState(null, '', location.pathname + location.search); if (!bedtime) { $('veil').hidden = true; openSea(-1, HOME); return warmUp(); } }
   warmUp();
-  if (F.kids.length > 1) askWho(); else if (!F.spoke && native !== 'en' && $('veil').hidden) askTongue();
+  if (!F.hi) welcome(); else if (F.kids.length > 1) askWho();
 }
 // The first picture shows the loading sign; the work starts right after it.
 requestAnimationFrame(() => setTimeout(boot, 30));

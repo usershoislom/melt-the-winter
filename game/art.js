@@ -30,7 +30,9 @@ const PACE = (() => {
 })();
 // Colours as in a picture book: fuller and with more depth than the plain ones, the same in every world.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\( vec3 color \) \{[^}]*\}/, `vec3 CustomToneMapping( vec3 color ) {
-  color = NeutralToneMapping( color ); color = max( vec3( 0. ), mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.2 ) );
+  color = NeutralToneMapping( color );
+  float hi = max( color.r, max( color.g, color.b ) ), lo = min( color.r, min( color.g, color.b ) );   // pale colours gain more than bright ones
+  color = max( vec3( 0. ), mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, mix( 1.28, 1., ( hi - lo ) / max( hi, .001 ) ) ) );
   vec3 d = sqrt( min( color, vec3( 1. ) ) ); d = mix( d, d * d * ( 3. - 2. * d ), .3 ); return d * d;
 }`);
 const DOTS = `uniform highp sampler2D uGrain;
@@ -95,17 +97,19 @@ function coarse(g) {
 }
 function model(name, tint) { const m = new THREE.Mesh(MODELS(name, tint), MAT); m.castShadow = m.receiveShadow = true; return m; }
 
-// Pip, put together from his parts.
-function makeFox() {
-  const g = new THREE.Group(), body = new THREE.Group(), at = (name, x, y, z, to = body) => { const o = new THREE.Group(); o.position.set(x, y, z); o.add(model(name)); to.add(o); return o; };
-  g.add(body); g.body = body; body.add(model('fox.body'));
-  g.head = at('fox.head', 0, 1.2, 0); g.lid = model('fox.lid'); g.lid.visible = false; g.lid.castShadow = false; g.head.add(g.lid);
+// The hero, put together from parts. All heroes have the same joints, so every one can wear every thing. become() changes who it is.
+const HEROES = ['fox', 'bunny', 'cat', 'bear', 'panda', 'dino'];
+function makeFox(kind) {
+  const g = new THREE.Group(), body = new THREE.Group(), skin = [], put = (name, to) => { const m = model(name); to.add(m); skin.push([name.slice(4), m]); return m; }, at = (name, x, y, z, to = body) => { const o = new THREE.Group(); o.position.set(x, y, z); put(name, o); to.add(o); return o; };
+  g.add(body); g.body = body; put('fox.body', body);
+  g.head = at('fox.head', 0, 1.2, 0); g.lid = put('fox.lid', g.head); g.lid.visible = false; g.lid.castShadow = false;
   g.legs = [at('fox.legL', -.16, .3, 0), at('fox.legR', .16, .3, 0)]; g.arms = [at('fox.armL', -.25, .86, .03), at('fox.armR', .25, .86, .03)]; g.tail = at('fox.tail', 0, .42, -.22);
   g.arms[0].rotation.set(-.15, 0, -.45); g.arms[1].rotation.set(-1.25, 0, .35);
   g.hand = new THREE.Group(); g.hand.position.set(.36, .8, .34); body.add(g.hand);
   g.pack = new THREE.Group(); g.pack.position.set(0, .72, -.34); body.add(g.pack);
   // Things on the head turn with it: clothes are modelled in place on the whole figure.
   g.extra = new THREE.Group(); body.add(g.extra); g.top = new THREE.Group(); g.top.position.y = -1.2; g.head.add(g.top);
-  return g;
+  g.become = who => { if (!HEROES.includes(who)) who = 'fox'; if (g.who === who) return; g.who = who; for (const [part, m] of skin) { m.geometry = MODELS(`${who}.${part}`); m.rich = undefined; } };
+  g.who = 'fox'; if (kind) g.become(kind); return g;
 }
 const poseFox = () => makeFox();
