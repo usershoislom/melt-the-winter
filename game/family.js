@@ -43,7 +43,7 @@ const hardOnes = () => { const seen = {}; S.log.filter(l => !l.ok && l.q).forEac
 const little = n => `<span class="stars" role="img" aria-label="${n} / 8">${Array.from({ length: 8 }, (_, i) => icon(i < n ? 'star' : 'staroff')).join('')}</span>`;
 const chips = (list, act, on) => `<div class="chips">${list.map((t, i) => `<button data-act="${act}" data-i="${i}"${on?.(t) ? ' aria-pressed="true"' : ''}>${esc(t)}</button>`).join('')}</div>`;
 const span = n => !n ? T.nolimit : n % 60 ? n < 60 ? T.mins(n) : `${T.hours(Math.floor(n / 60))} ${T.mins(n % 60)}` : T.hours(n / 60);
-const tongues = () => `<div class="picks langs">${Object.keys(LANGS).map(k => `<button data-act="speak" data-k="${k}" lang="${k}" aria-pressed="${F.lang === k}"><b>${LANGS[k][0]}</b></button>`).join('')}</div>`;
+const tongues = () => `<div class="picks langs">${Object.keys(LANGS).map(k => `<button data-act="speak" data-k="${k}" lang="${k}" aria-pressed="${F.lang === k}">${icon('flag-' + k)}<b>${LANGS[k][0]}</b></button>`).join('')}</div>`;
 const PAGES = {
   learn() {
     const rows = SKILLS.filter(k => S.sk[k]?.solved), age = kid().age, hard = hardOnes(), i = clamp(planIsle ?? S.isle, 0, ISLES.length - 1), own = plansOf(i), mine = S.plan[i] || [];
@@ -58,7 +58,7 @@ const PAGES = {
     const weak = VOICE.lang() === 'fr' || VOICE.lang() === 'pt' ? `<p>${T.vWeak}</p>` : '', list = `<h3>${T.vMine}</h3><p>${T.vPlan}</p>${ALOUD.map(k => `<div class="line"><b>${T.skills[k]}</b><span>${T.age}: ${T.ages[k]}</span></div>`).join('')}<p>${T.vHandNote}</p>`;
     if (getting) return top + `<div class="load"><i style="width:${Math.round(getting.part * 100)}%"></i><b>${getting.part < 1 && getting.web ? `${T.vLoading} ${Math.round(getting.part * 100)}%` : T.vPrepare}</b></div>` + list;
     if (!VOICE.on()) return top + `${VOICE.inApp() ? '' : `<p>${T.vLoad(VOICE.mb())}</p>`}${weak}${voiceTrouble ? `<p class="trouble">${T[voiceTrouble]}</p>` : ''}<button class="big" data-act="voiceOn">${icon('mic')}${T.vStart}</button>` + list;
-    return top + `<p class="ready">${icon('ok')}<b>${T.vReady}</b></p>${weak}${voiceTrouble ? `<p class="trouble">${T[voiceTrouble]}</p>` : ''}<div class="voicebox try">${MIC('small')}<p id="heard" aria-live="polite">${T.vTry}</p></div><div class="row"><button class="soft" data-act="voiceOff">${T.vStop}</button>${VOICE.inApp() ? '' : `<button class="soft" data-act="voiceWipe">${T.vWipe}</button>`}</div>` + list;
+    return top + `<p class="ready">${icon('ok')}<b>${T.vReady}</b></p>${weak}${voiceTrouble ? `<p class="trouble">${T[voiceTrouble]}</p>` : ''}<div class="voicebox try">${MIC('small')}<p id="heard" aria-live="polite">${tryText()}</p></div><p class="small" id="earNote" hidden></p><div class="row"><button class="soft" data-act="voiceOff">${T.vStop}</button>${VOICE.inApp() ? '' : `<button class="soft" data-act="voiceWipe">${T.vWipe}</button>`}</div>` + list;
   },
   rewards: () => `<h3>${T.reward}</h3><p>${T.rewardNote}</p><input id="rewardIn" type="text" maxlength="60" autocomplete="off" aria-label="${T.reward}" placeholder="${T.rewards[0]}" value="${esc(S.reward)}"><h4>${T.ideas}</h4>${chips(T.rewards, 'reward', t => t === S.reward)}
     <h3>${T.own}</h3><p>${T.ownNote(OWN)}</p>${S.own.map((g, i) => `<div class="row own"><span>${esc(g.t)}</span>${g.last === dayKey() ? `<em>${T.confirmed}</em>` : `<button class="soft" data-act="ownYes" data-i="${i}">${T.yes}</button>`}<button class="soft" data-act="ownDel" data-i="${i}" aria-label="${T.remove}">${icon('bin')}</button></div>`).join('')}<form id="ownForm" class="row"><input id="ownIn" type="text" maxlength="60" autocomplete="off" placeholder="${T.ownPh}" aria-label="${T.ownPh}"><button class="soft" aria-label="${T.add}">${icon('plus')}</button></form><h4>${T.ideas}</h4>${chips(T.goals15, 'idea', t => S.own.some(g => g.t === t))}
@@ -93,9 +93,21 @@ function voiceOn() {
   VOICE.load((part, web) => { getting = { part, web }; const now = Math.floor(part * 50); if (now !== shownPart) { shownPart = now; voicePage(); } })
     .then(() => asked).then(trouble => { voiceTrouble = trouble; if (!trouble) F.voice = { on: true, got: { ...F.voice?.got, [lang]: 1 } }; }, () => { voiceTrouble = 'vFail'; }).then(() => { getting = null; saveF(); voicePage(); });
 }
+// What to say, with the flag of the language that the ear knows now.
+const tryText = () => { const l = VOICE.lang(); return `${icon('flag-' + l)}<span>${T.vTry(`<b lang="${l}">${[1, 2, 7].map(n => SAY[l].n(n)[0]).join(', ')}</b>`)}</span>`; };
+// A grown-up tries the ear. Below stand a few numbers about the microphone: with them a screenshot is enough to find out what is wrong.
 function tryVoice() {
-  if (VOICE.busy()) return VOICE.stop(); const list = numbersTo(VOICE.lang(), 20); micState('wait', T.vWait); let last = '';
-  VOICE.listen({ phrases: list.flatMap(([, p]) => p), opened: () => micState('on', T.vHear), level: v => $('mic')?.style.setProperty('--lv', v.toFixed(2)), words(text, end) { const got = spoken(text, list); if (got.length) { last = got.join(' '); $('heard').innerHTML = `${T.vHeard}: <b>${last}</b>`; } if (end && got.length) VOICE.stop(); }, done(why) { $('mic')?.style.setProperty('--lv', 0); if ($('mic')) micState('', last ? undefined : why === 'denied' ? T.vMic : why === 'error' ? T.vBroken : T.vQuiet); } });
+  if (VOICE.busy()) return VOICE.stop(); const list = numbersTo(VOICE.lang(), 20); micState('wait', T.vWait); $('earNote').hidden = true; let last = '', since = 0;
+  VOICE.listen({
+    phrases: list.flatMap(([, p]) => p), wait: 6000, opened: () => $('mic') && micState('on', `${icon('flag-' + VOICE.lang())}${T.vHear}`), level: v => $('mic')?.style.setProperty('--lv', v.toFixed(2)),
+    words(text, end) { if (!$('heard')) return VOICE.stop(); const got = spoken(text, list).join(' '); if (!got) return; const t = performance.now(); if (got !== last) { last = got; since = t; $('heard').innerHTML = `${T.vHeard}: <b class="got">${last}</b>`; } if (end || t - since > 900) VOICE.stop(); },
+    unclear() { if (!last) VOICE.stop('unclear'); },
+    done(why, about) {
+      const m = $('mic'); if (!m) return; m.style.setProperty('--lv', 0); if (why === 'closed') return micState('', tryText());
+      micState('', last ? `${icon('ok')}${T.vHeard}: <b class="got">${last}</b>` : why === 'denied' ? T.vMic : why === 'silent' ? T.vSilent : why === 'error' ? T.vBroken : why === 'unclear' ? T.vOddTry : why === 'quiet' ? T.vQuiet : tryText());
+      if (about?.rate) { $('earNote').textContent = `${about.way} · ${about.rate / 1000} kHz · ${Math.round(about.top * 100)}% · ×${about.speed.toFixed(2)} · ${VOICE.lang()}${about.text ? ' · ' + about.text : ''}`; $('earNote').hidden = false; }
+    }
+  });
 }
 const redo = () => { save(); parents(tab, true); };
 Object.assign(ACT, {

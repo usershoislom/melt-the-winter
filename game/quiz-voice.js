@@ -48,8 +48,8 @@ function talk() {
     },
     done(why) {
       if (job !== j) return; $('mic')?.style.setProperty('--lv', 0);
-      if (why === 'denied' || why === 'error') { micState('', why === 'denied' ? T.vDenied : T.vBroken); if (!keyed) byHand(); else note(why === 'denied' ? T.vDenied : T.vBroken); return; }
-      if (why === 'quiet') { if (keyed) micState('', ''); else if (row && any) { j.quiet--; another(T.vOn); } else another(`${icon('ear')}${T.vQuiet}`); }
+      if (why === 'denied' || why === 'error' || why === 'silent') { const text = why === 'denied' ? T.vDenied : T.vBroken; micState('', text); if (!keyed) byHand(); else note(text); return; }
+      if (why === 'quiet' || why === 'unclear') { if (keyed) micState('', ''); else if (row && any) { j.quiet--; another(T.vOn); } else another(`${icon('ear')}${why === 'unclear' ? T.vOdd : T.vQuiet}`); }
       else if (why === 'ok' && $('mic')?.classList.contains('on')) micState('call', row && any ? T.vOn : T.vTap);
     }
   });

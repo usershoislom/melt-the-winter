@@ -63,13 +63,11 @@ function layLand() {
 }
 function count() { zoneFull.fill(0); zoneLeft.fill(0); fullTiles = leftTiles = 0; for (let a = 0; a < TILES; a++) if (D0[a]) { zoneFull[Z[a]]++; fullTiles++; if (D[a]) { zoneLeft[Z[a]]++; leftTiles++; } } }
 
-const LOOK = { uTime: ART.time, uKind: { value: 0 }, uWet: { value: 1 }, uTint: { value: 0 }, uWater: { value: new Color('#4db4e2') }, uLow: { value: new Color() }, uHigh: { value: new Color() }, uTool: { value: new THREE.Vector4(0, 0, 1, 0) }, uGlow: { value: new Color('#ff9a3c') } };
-const NOISE = `
-float hash2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float noise2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
+const LOOK = { uTime: ART.time, uGrain: ART.grain, uKind: { value: 0 }, uWet: { value: 1 }, uTint: { value: 0 }, uWater: { value: new Color('#4db4e2') }, uLow: { value: new Color() }, uHigh: { value: new Color() }, uTool: { value: new THREE.Vector4(0, 0, 1, 0) }, uGlow: { value: new Color('#ff9a3c') } };
+const NOISE = `${DOTS}
 vec3 tinted(vec3 c){return mix(c,uHigh*dot(c,vec3(.55,.9,.3))*1.5,uTint);}   // every autumn island has leaves of its own colour
 // Fallen leaves with pointed ends and a vein: colour, and how much of a leaf lies here.
-vec4 leaves(vec2 g){vec2 c=floor(g);float top=-1.,id=0.,vein=0.,rim=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 q=c+vec2(x,y);float k=hash2(q+7.),a=k*6.28,z=hash2(q+11.);vec2 d=g-(q+vec2(hash2(q),hash2(q+3.))*.7+.15);d=mat2(cos(a),-sin(a),sin(a),cos(a))*d;float l=d.x/.86,w=.4*(1.-l*l),v=abs(d.y)/max(w,.001);if(abs(l)<1.&&v<1.&&z>top){top=z;id=k;vein=smoothstep(.07,.02,abs(d.y))+.6*smoothstep(.09,.03,abs(fract(d.x*4.-abs(d.y)*3.)-.5))*step(.1,abs(d.y));rim=smoothstep(1.,.55,v);}}
+vec4 leaves(vec2 g){vec2 c=floor(g);float top=-1.,id=0.,vein=0.,rim=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 q=c+vec2(x,y);vec4 h=dots(q);float k=h.r,a=k*6.28,z=h.g;vec2 d=g-(q+h.ba*.7+.15);d=mat2(cos(a),-sin(a),sin(a),cos(a))*d;float l=d.x/.86,w=.4*(1.-l*l),v=abs(d.y)/max(w,.001);if(abs(l)<1.&&v<1.&&z>top){top=z;id=k;vein=smoothstep(.07,.02,abs(d.y))+.6*smoothstep(.09,.03,abs(fract(d.x*4.-abs(d.y)*3.)-.5))*step(.1,abs(d.y));rim=smoothstep(1.,.55,v);}}
 vec3 t=id<.3?vec3(.86,.16,.02):id<.55?vec3(.97,.38,.02):id<.82?vec3(1.,.62,.06):vec3(.62,.1,.03);return vec4(t*(.72+.28*rim)*(1.-.22*min(vein,1.)),step(0.,top));}`;
 let kinds = 0;
 // A standard material with our own words in it. vert: [declarations, position], frag: [declarations, colour], more: other places.
@@ -127,7 +125,7 @@ const COVER = ['attribute vec2 aXZ;attribute float aG,aD;varying float vD,vUp,vT
 float thin=min(1.,aD/.3),wide=mix(.34,1.,smoothstep(0.,.42,aD));vD=aD;vS=position.xz;vUp=position.y<-5.?0.:max(0.,aD+position.y*thin);vTile=fract(sin(dot(aXZ,vec2(12.9898,78.233)))*43758.5453);
 transformed=aD<=0.?vec3(0.,-9.,0.):vec3(position.x*wide*${HEX.toFixed(3)}+aXZ.x,aG+(position.y<-5.?-.02:vUp),position.z*wide*${HEX.toFixed(3)}+aXZ.y);`];
 // uKind: 0 snow, 1 leaves, 2 sand, 3 moon dust.
-const snowMat = grounded(new THREE.MeshStandardMaterial({ roughness: .62 }), COVER, ['varying float vD,vUp,vTile;varying vec2 vS;', `
+const snowMat = grounded(new THREE.MeshLambertMaterial(), COVER, ['varying float vD,vUp,vTile;varying vec2 vS;', `
 vec2 as=abs(vS);float edge=max(as.x,as.x*.5+as.y*.866)/.866,h1=noise2(vW.xz*2.1),h2=noise2(vW.xz*7.+vW.y*3.),h3=noise2(vW.xz*29.+vW.y*17.),low=smoothstep(0.,.75,vUp);
 diffuseColor.rgb=mix(uLow,uHigh,low)*(.96+.05*vTile);
 if(uKind<.5)diffuseColor.rgb*=.97+.05*h1+(h2-.5)*.05*mid+(h3-.5)*.06*fine;
@@ -138,16 +136,18 @@ else{diffuseColor.rgb*=.95+.09*h1+(h2-.5)*.08*mid+(h3-.5)*.12*fine;
 float cr=length(vS-vec2(fract(vTile*7.)-.5,fract(vTile*13.)-.5)*.5)/(.2+.16*fract(vTile*29.)),has=step(.62,vTile)*step(.4,vUp)*mid;diffuseColor.rgb*=1.-has*(.3*smoothstep(1.,.75,cr)-.2*smoothstep(.22,.0,abs(cr-1.08)));}`], {
   normal_fragment_maps: 'float f1=noise2(vW.xz*11.),f2=noise2(vW.xz*11.+vec2(.25,0.)),f3=noise2(vW.xz*11.+vec2(0.,.25));normal=normalize(normal+(viewMatrix*vec4((f1-f2)*.26*mid,0.,(f1-f3)*.26*mid,0.)).xyz);',
   emissivemap_fragment: `float near=uTool.w*(1.-smoothstep(uTool.z*.55,uTool.z*1.05,distance(vW.xz,uTool.xy)));totalEmissiveRadiance+=uGlow*near*.42;
-if(uKind<.5||uKind>2.5){vec2 sp=vW.xz*15.;float s=hash2(floor(sp)),tw=smoothstep(.55,1.,sin(uTime*(1.+s*2.)+s*90.))*step(.97,s)*smoothstep(.42,.1,length(fract(sp)-.5));totalEmissiveRadiance+=(uKind<.5?vec3(.75,.9,1.):vec3(1.,.8,.4))*tw*mid*.8;}`
+if(uKind<.5||uKind>2.5){vec2 sp=vW.xz*15.;float s=dots(floor(sp)).b,tw=smoothstep(.55,1.,sin(uTime*(1.+s*2.)+s*90.))*step(.97,s)*smoothstep(.42,.1,length(fract(sp)-.5));totalEmissiveRadiance+=(uKind<.5?vec3(.75,.9,1.):vec3(1.,.8,.4))*tw*mid*.8;}`
 });
 const snowDeep = new THREE.MeshDepthMaterial(); snowDeep.customProgramCacheKey = () => 'cover'; snowDeep.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COVER[0]}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${COVER[1]}`); };
 const snow = hexChunks(hexShape([[0, .035, 0], [.88, -.02, .42], [1, -.13, 1.2], [1, -9, 1.5]]), snowMat, { aXZ: [XZ, 2], aG: [G, 1], aD: [D, 1, true] }, snowDeep);
 // Only what changed goes to the graphics chip.
+// What covers is drawn first, so that nothing is painted where it cannot be seen: figures, snow, ground, sea.
+snow.forEach(m => { m.renderOrder = 1; }); land.forEach(m => { m.renderOrder = 2; });
 const stale = new Uint8Array(CHUNKS * CHUNKS);
 function sendLand(all) { for (let c = 0; c < stale.length; c++) if (all || stale[c]) { stale[c] = 0; snow[c].own.aD.needsUpdate = true; land[c].own.aB.needsUpdate = true; if (all) { for (const k of ['aG', 'aKind', 'aCol']) land[c].own[k].needsUpdate = true; snow[c].own.aG.needsUpdate = true; } let any = false, dry = false; for (let a = c * PER; a < (c + 1) * PER; a++) { if (D[a]) any = true; if (K[a]) dry = true; if (any && dry) break; } snow[c].visible = any; land[c].visible = dry; } }
-function paintCover() { LOOK.uKind.value = W.noise; LOOK.uWet.value = W.wet; LOOK.uTint.value = W.tint || 0; LOOK.uLow.value.set(W.low || '#a8522a'); LOOK.uHigh.value.set(W.high || '#e8842a'); snowMat.roughness = W.rough; }
+function paintCover() { LOOK.uKind.value = W.noise; LOOK.uWet.value = W.wet; LOOK.uTint.value = W.tint || 0; LOOK.uLow.value.set(W.low || '#a8522a'); LOOK.uHigh.value.set(W.high || '#e8842a');  }
 
 const sea = new THREE.Mesh(new THREE.CircleGeometry(260, 64).rotateX(-Math.PI / 2), grounded(new THREE.MeshStandardMaterial({ color: '#9cc4d8', roughness: .3 }), ['', ''], ['', 'float w1=noise2(vW.xz*.35+uTime*.12),w2=noise2(vW.xz*1.3-uTime*.25);diffuseColor.rgb*=.93+.12*w1+.08*(w2-.5)*mid+.25*smoothstep(.76,.82,w1*.55+w2*.45)*mid;'], { normal_fragment_maps: 'normal=normalize(normal+(viewMatrix*vec4((w2-.5)*.25*mid,0.,(w1-.5)*.25*mid,0.)).xyz);' }));
-sea.position.y = -.35; sea.receiveShadow = true; scene.add(sea);
+sea.position.y = -.35; sea.receiveShadow = true; sea.renderOrder = 3; scene.add(sea);
 const foam = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .5 })); foam.frustumCulled = false; scene.add(foam);
 function layFoam() { const p = [], ix = []; for (let i = 0; i <= 300; i++) { const a = i / 300 * Math.PI * 2, r = W.shore(a > Math.PI ? a - Math.PI * 2 : a); for (const k of [1.0, 1.075]) p.push(Math.cos(a) * r * k, -.3, Math.sin(a) * r * k); if (i < 300) { const b = i * 2; ix.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } } foam.geometry.dispose(); foam.geometry = new THREE.BufferGeometry(); foam.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); foam.geometry.setIndex(ix); }

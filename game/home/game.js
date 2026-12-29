@@ -233,7 +233,7 @@ function nextGoal() {
 }
 
 // Drawing
-const eye = new Vector3(), aim = new Vector3(); let eyeSet = false, quality = 2, last = 0, slowSum = 0, slowN = 0, night = 0;
+const eye = new Vector3(), aim = new Vector3(); let eyeSet = false, quality = PACE.sharp, last = 0, night = 0;
 const SKYDAY = new Color('#bfe6f2'), SKYNIGHT = new Color('#27386b'), SEADAY = new Color('#4fbcd8'), SEANIGHT = new Color('#24508f'), SUNDAY = new Color('#fff1dc'), SUNNIGHT = new Color('#8fa8ff');
 function draw(dt) {
   const W = $('app').clientWidth, H = $('app').clientHeight, asp = W / H; ART.time.value = clock; hud();
@@ -280,10 +280,11 @@ function signs() {
   const t = picked && S.things[picked]; tag('thing', inside && t && !busy() && !dragging, t ? `<button data-act="turn" aria-label="${T.turn}">${icon('turn')}</button><button data-act="away" aria-label="${T.away}">${icon('away')}</button>` : '', t?.x, 2.5, t?.z, 'tools2');
 }
 
+function lighten() { const l = PACE.lite; quality = PACE.sharp; for (const s of [isle, room]) { const size = s === room || l ? 1024 : 2048; s.sun.castShadow = l < 3; if (s.sun.shadow.mapSize.x !== size) { s.sun.shadow.mapSize.set(size, size); s.sun.shadow.map?.dispose(); s.sun.shadow.map = null; } } }
 function frame(t) {
   requestAnimationFrame(frame); if (stopped || document.hidden) return; const raw = last ? (t - last) / 1000 : .016; last = t; const dt = Math.min(.05, raw); tick(raw);
-  // On a slow phone the picture becomes a little coarser instead of jerky.
-  if (raw < .5) { slowSum += raw; if (++slowN === 90) { const avg = slowSum / 90; if (avg > .03 && quality > 1) quality = Math.max(1, quality - .5); slowSum = slowN = 0; } }
+  // On a slow phone the picture becomes a little lighter instead of jerky.
+  if (clock > 3 && !busy() && !ff && PACE.look(raw)) lighten();
   step(dt); draw(dt);
 }
 function begin(anew) {
@@ -291,4 +292,4 @@ function begin(anew) {
 }
 // A page kept by the browser would show old coins: it is read anew.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-if (!renderer || !MAIN) { location.replace('index.html'); } else { load(); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); controls(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame); }
+if (!renderer || !MAIN) { location.replace('index.html'); } else { load(); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); lighten(); controls(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame); }

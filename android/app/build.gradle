@@ -12,13 +12,13 @@ android {
         applicationId = 'com.meltwinter.game'
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = '1.6'
+        versionCode = 7
+        versionName = '1.7'
     }
     buildFeatures { buildConfig = true }
     signingConfigs { if (keysFile.exists()) release { storeFile = rootProject.file(keys.file); storePassword = keys.password; keyAlias = keys.alias; keyPassword = keys.password } }
     buildTypes {
-        debug { applicationIdSuffix = '.debug' }
+        debug { applicationIdSuffix = '.debug'; versionNameSuffix = '-test' }
         release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro'; signingConfig = signingConfigs.findByName('release') }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
