@@ -4,7 +4,7 @@ const TOOL = [[1.3, 3.2], [1.65, 3.4], [2.05, 3.7], [2.55, 4.1], [3.2, 4.8]], TA
 const OWN = 30, MASTER = 40, FEVER = 14, SETPRIZE = 60, FIRSTLOAD = 20, ZONEPRIZE = 10, WISHPRIZE = 5, CHESTPRIZE = 8;
 // What belongs to one island; everything else in the state goes with Pip.
 const freshIsle = () => ({ fill: 0, by: {}, house: 0, mill: 0, light: 0, found: [], got: [], coin: [], decor: {}, heat: 0, time: 0, work: 0, won: 0, half: 0, snow: '', x: null, z: null, clean: [], redo: 0 });
-const fresh = () => ({ v: 2, lay: 2, fold: false, isle: 0, open: 0, boat: 0, saves: [], sets: [], tool: 0, pack: 0, mates: {}, coins: 0, met: [], finds: {}, closet: [], wear: {}, quest: null, asked: 0, boots: 0, jobs: 0, puzzles: 0, caught: 0, tut: 0, zoom: 1, plan: [], own: [], reward: '', limit: 60, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, ...freshIsle() });
+const fresh = () => ({ v: 2, lay: 2, fold: false, isle: 0, open: 0, boat: 0, saves: [], sets: [], tool: 0, pack: 0, mates: {}, coins: 0, met: [], finds: {}, closet: [], wear: {}, hero: 'fox', quest: null, asked: 0, boots: 0, jobs: 0, puzzles: 0, caught: 0, tut: 0, zoom: 1, plan: [], own: [], reward: '', limit: 60, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, ...freshIsle() });
 const cap = () => S.tut < 3 ? FIRSTLOAD : TANK[S.pack], full = () => S.fill >= cap();
 const SKY = [0, 0].map(() => new Color()), SEA = [0, 0].map(() => new Color()), WARM = [0, 0].map(() => new Color());
 const LEAVES = LEAF.map(c => new Color(c));
@@ -105,7 +105,7 @@ function setDecor(k) {
 
 const fox = makeFox(); scene.add(fox); fox.scale.setScalar(1.16);
 const hero = { x: CAMP.x, z: CAMP.z + 2.4, y: 1, a: 0, v: 0 };
-function dressPip() { face3(); fox.hand.clear(); fox.pack.clear(); fox.hand.add(...makeTool(W.w, S.tool)); fox.pack.add(...makePack(W.w, S.pack)); dress(fox, S.wear, S.boots); const back = ['cape', 'wings', 'hero'].includes(S.wear.back); fox.pack.position.z = back ? -.42 : -.34; }
+function dressPip() { face3(); fox.become(S.hero); fox.hand.clear(); fox.pack.clear(); fox.hand.add(...makeTool(W.w, S.tool)); fox.pack.add(...makePack(W.w, S.pack)); dress(fox, S.wear, S.boots); const back = ['cape', 'wings', 'hero'].includes(S.wear.back); fox.pack.position.z = back ? -.42 : -.34; }
 const marsh = model('marsh'); marsh.visible = false;
 const arrow = solid([part(cone(4), C.red, [0, 0, .55], [.42, .7, .16], [1.57, 0, 0]), part(new THREE.RoundedBoxGeometry(1, 1, 1, 2, .2), C.red, [0, 0, 0], [.34, .13, .6])]); arrow.castShadow = false; scene.add(arrow);
 // A ring on the ground marks the place to go to.
