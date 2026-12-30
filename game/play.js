@@ -48,7 +48,7 @@ function stepPlay(dt, busy) {
   if (play) { play.t += dt; PLAY[play.k].tick?.(play.m, play, dt); if (busy && play.t > .3 || PLAY[play.k].len && play.t > PLAY[play.k].len) stopPlay(); return; }
   for (const k in decor) { const m = decor[k], q = PLAY[k] || { reach: 2 }; const d = Math.hypot(hero.x - m.position.x, hero.z - m.position.z); if (d > q.reach + 1) m.latch = false; else if (d < q.reach && !m.latch && !busy && idle > .4 && !finale && !errand) { if (PLAY[k]) startPlay(k); else if (d > 1.1) { m.latch = true; errand = { k, t: 0 }; } return; } }
 }
-function goPlay(k) { const m = decor[k]; if (play) { const same = play.k === k; stopPlay(); if (same) return; } m.latch = false; if (k !== 'trampoline' && Math.hypot(hero.x - m.position.x, hero.z - m.position.z) < PLAY[k].reach) startPlay(k); else { errand = { k, t: 0 }; homeward = false; } }
+function goPlay(k) { const m = decor[k]; if (play) { const same = play.k === k; stopPlay(); if (same) return; } m.latch = false; if (k !== 'trampoline' && Math.hypot(hero.x - m.position.x, hero.z - m.position.z) < PLAY[k].reach) startPlay(k); else { errand = { k, t: 0 }; } }
 // Where Pip is while playing; called while a picture is made.
 function drawPlay(dt) {
   drawButterflies(dt); const p = play && PLAY[play.k].pose; lookout = mix(lookout, play && PLAY[play.k].look && play.t > 1.8 ? 1 : 0, Math.min(1, dt * 2)); if (!p) return;

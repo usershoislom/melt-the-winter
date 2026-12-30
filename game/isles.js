@@ -85,6 +85,6 @@ const ISLES = PLACES.map((p, id) => {
   put('chest', 6, 10); put(world.pets[id % 3 * 2], 9, 15); const many = Math.round(p.r / 4.4); for (let i = 0; i < many; i++) { put('chest', 9); if (i === 1) put(world.pets[id % 3 * 2 + 1], p.r * .5); if (i % 2) put('pile', 9); if (i % 3 === 2) put('heat', 9); }
   return {
     ...world, ...p, w, id, seed, shore, wide: size * wide, hill, spots, sites, pond, loot, pay: [5, 7, 9, 12, 15].map(v => Math.round(v * f)),
-    price: { tool: [10, 45, 110, 200].map((v, i) => i || w ? step5(v * f) : v), pack: [15, 40, 95, 180].map(v => step5(v * f)), boots: [30, 90, 190], [p.build]: [step5((45 + id % 3 * 15) * f)] }
+    price: { tool: [10, 45, 110, 200].map((v, i) => i || w ? step5(v * f) : v), pack: [15, 40, 95, 180].map(v => step5(v * f)), boots: [30, 90, 190], magnet: [40, 110, 210], [p.build]: [step5((45 + id % 3 * 15) * f)] }
   };
 });

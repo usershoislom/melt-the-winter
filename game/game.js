@@ -59,16 +59,18 @@ function did(k) {
 const paidRate = () => 1 + .25 * S.house, chestPay = lock => CHESTPRIZE * (lock ? 2 : 1);
 const worth = () => S.tut < 3 ? Math.max(PRICE.tool[0] - S.coins, PAY[0]) : Math.max(1, Math.round(PAY[S.pack] * Math.min(1, S.fill / TANK[S.pack]) * paidRate())) + mateCoins();
 
+// Enough to bring to the campfire. The very last load of an island is brought there after the big cheer.
+const cooks = () => S.last ? !finale || finale > 4.5 : !S.won && !finale && S.fill >= cap() * (S.tut < 3 ? 1 : .4);
+
 // One step of the world.
 const input = { x: 0, z: 0 }, keys = {};
-let stick = null, bedtime = false, warned = false, boatLatch = false, elderLatch = false, jump = 0, flow = 0, homeward = false, campLatch = false, finale = 0, view = null, meltGlow = 0, wasFull = false, moved = 0, idle = 0, roast = 0, roastIn = 0, steam = 0, blocked = 0;
+let stick = null, bedtime = false, warned = false, boatLatch = false, elderLatch = false, jump = 0, flow = 0, campLatch = false, finale = 0, cheer = 0, view = null, meltGlow = 0, wasFull = false, moved = 0, idle = 0, roast = 0, roastIn = 0, steam = 0, blocked = 0;
 function letGo() { input.x = input.z = 0; $('stick').hidden = true; stick = null; for (const k in keys) keys[k] = false; }
 const toCamp = () => Math.hypot(hero.x - CAMP.x, hero.z - CAMP.z);
 function step(dt) {
   if (!S.won) S.time += dt;
   let ix = input.x + (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), iz = input.z + (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0), il = Math.hypot(ix, iz);
-  // The campfire button lets Pip run home by himself.
-  if (il > .08) homeward = false, errand = null; const led = il > .08; if (!led && errand) { const m = decor[errand.k], hx = m ? m.position.x - hero.x : 0, hz = m ? m.position.z - hero.z : 0, h = Math.hypot(hx, hz); if (!m || (errand.t += dt) > 9) errand = null; else if (h < (errand.k === 'trampoline' ? .4 : PLAY[errand.k].reach - .1)) { if (errand.k !== 'trampoline') startPlay(errand.k); errand = null; } else { ix = hx / h; iz = hz / h; il = 1; } } else if (!led && homeward) { const hx = CAMP.x - hero.x, hz = CAMP.z + 2.2 - hero.z, h = Math.hypot(hx, hz); if (h < .6) homeward = false; else { ix = hx / h; iz = hz / h; il = 1; } }
+  if (il > .08) errand = null; const led = il > .08; if (!led && errand) { const m = decor[errand.k], hx = m ? m.position.x - hero.x : 0, hz = m ? m.position.z - hero.z : 0, h = Math.hypot(hx, hz); if (!m || (errand.t += dt) > 9) errand = null; else if (h < (errand.k === 'trampoline' ? .4 : PLAY[errand.k].reach - .1)) { if (errand.k !== 'trampoline') startPlay(errand.k); errand = null; } else { ix = hx / h; iz = hz / h; il = 1; } }
   if (il > 1) { ix /= il; iz /= il; }
   if (finale > 0 && finale < 4.5) ix = iz = il = 0; stepPlay(dt, il > .08); if (play) ix = iz = il = 0;
   const stuffed = full(), sink = depth(hero.x, hero.z), sp = BOOTS[S.boots] * (1 - (stuffed ? .42 : .55) * clamp(sink / .8)) * Math.min(1, il);
@@ -102,20 +104,23 @@ function step(dt) {
   for (const k in SITES) if (!S.found.includes(k) && Math.hypot(hero.x - SITES[k][0], hero.z - SITES[k][1]) < 4.6) { S.found.push(k); toast(W.looks[k], 0, T.found[k], 3200); SOUND.play('surprise'); }
   // The campfire: a task empties the backpack. Pip who rests here roasts a marshmallow and warms up.
   const c = toCamp(), home = c < 3.4; if (!home) campLatch = false;
-  if (home && !campLatch && !S.won && S.fill >= cap() * (S.tut < 3 ? 1 : .4) && !finale) { campLatch = true; openJob(); return; }
+  if (home && !campLatch && cooks()) { campLatch = true; openJob(); return; }
   roastIn -= dt; if (c < 4 && idle > 2 && roastIn <= 0 && !finale && S.tut > 2) { roast += dt; if (roast > 5) { roast = 0; roastIn = 75; if (!S.won) S.heat = Math.max(S.heat, 8); toast('bolt', 0, T.heat, 1800); SOUND.play('heat', { gain: .7 }); hud(); } } else if (idle < 2) roast = 0;
   // The grown-up fox gives tasks one after another; after closing the window Pip has to walk away first.
-  if (S.won && (!finale || finale > 6)) { callElder(); const near = Math.hypot(hero.x - ELDER[0], hero.z - ELDER[1]); if (near > 3.6) elderLatch = false; else if (near < 2.3 && !elderLatch && elder.t > 2.6) { elderLatch = true; elder.hop = 1; SOUND.voice('elder', .7); openJob({ elder: true }); return; } }
+  if (cheer > 0 && (cheer -= dt) <= 0) { winSheet(); return; }
+  if (S.won && !S.last && cheer <= 0 && (!finale || finale > 6)) { callElder(); const near = Math.hypot(hero.x - ELDER[0], hero.z - ELDER[1]); if (near > 3.6) elderLatch = false; else if (near < 2.3 && !elderLatch && elder.t > 2.6) { elderLatch = true; elder.hop = 1; SOUND.voice('elder', .7); openJob({ elder: true }); return; } }
   // The boat: a new part for a new island.
-  const off = Math.hypot(hero.x - BOATX, hero.z - boatZ), pier = (S.won || S.open) && off < 4.4; if (!pier) boatLatch = false; else if (!boatLatch && (S.won || off < 3 && idle > .4) && (!finale || finale > 5)) { boatLatch = true; harbour(); return; }
+  const off = Math.hypot(hero.x - BOATX, hero.z - boatZ), pier = (S.won && !S.last || S.open) && off < 4.4; if (!pier) boatLatch = false; else if (!boatLatch && cheer <= 0 && (S.won && !S.last || off < 3 && idle > .4) && (!finale || finale > 5)) { boatLatch = true; harbour(); return; }
   // The end of the day comes at the campfire, or a little later wherever Pip is.
   const rest = remain(); if (rest < 120 && !warned) { warned = true; toast('moon', 0, T.soon, 5000); }
   if (rest <= 0 && (!finale || finale > 9) && $('veil').hidden && (home || rest < -60)) evening();
   // Milestones
   const p = left(); runSweeps(dt); const clear = S.won ? 0 : checkZones();
   if (p < .5 && !S.half) { S.half = 1; toast('sun', 0, T.half); SOUND.play('meadow'); }
-  if (clear === spots.length && !sweeps.length && !S.won) { S.won = 1; S.quest = null; S.clean = spots.map((_, k) => k); flags.forEach(f => { f.visible = true; }); finale = .001; for (let a = 0; a < TILES; a++) if (D[a]) cut(a, 9); zoneLeft.fill(0); leftTiles = 0; SOUND.play('win'); S.fill = 0; mates.forEach(m => { m.fill = m.sum = 0; }); save(); }
-  if (finale) { const f = finale; finale += dt; if (finale < 8 && Math.floor(f * 3) !== Math.floor(finale * 3)) burst(hero.x + (Math.random() - .5) * 14, hero.z + (Math.random() - .5) * 10, [C.red, C.sun, C.blue, C.pink, C.white], 20, 4); if (f < 4.5 && finale >= 4.5) winSheet(); }
+  if (clear === spots.length && !sweeps.length && !S.won) { S.won = 1; S.quest = null; S.clean = spots.map((_, k) => k); flags.forEach(f => { f.visible = true; }); finale = .001; for (let a = 0; a < TILES; a++) if (D[a]) cut(a, 9); zoneLeft.fill(0); leftTiles = 0; SOUND.play('win');
+    // What the last wave has swept up flies into the backpack: there is always something to bring to the fire.
+    S.last = 1; S.fill = Math.min(cap(), Math.max(S.fill, cap() * .3)); wasFull = full(); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, d = 2 + Math.random() * 4; bit(pick(W.spark), .11, new Vector3(hero.x + Math.sin(a) * d, ground(hero.x, hero.z) + .4, hero.z + Math.cos(a) * d), new Vector3(0, 6, 0), toPack, .9 + Math.random() * .7); } save(); }
+  if (finale) { const f = finale; finale += dt; if (finale < 8 && Math.floor(f * 3) !== Math.floor(finale * 3)) burst(hero.x + (Math.random() - .5) * 14, hero.z + (Math.random() - .5) * 10, [C.red, C.sun, C.blue, C.pink, C.white], 20, 4); if (f < 4.5 && finale >= 4.5 && S.last) { campLatch = false; toast('fire', 0, T.lastLoad, 3600); SOUND.play('full'); } }
 }
 // Pip pushes into the snow with a full backpack: the backpack and the way home show why nothing melts.
 function nudgeHome() { toast(S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0', 0, T.full, 2000); $('toast').insertAdjacentHTML('beforeend', icon('arrow', 's') + icon('fire')); shake($('pack')); fox.no = 1; }
@@ -152,7 +157,8 @@ function solved() {
   SOUND.play('right'); buzz(20); if (won && learned(S).length > had) S.coins += MASTER;
   if (job.elder) { S.jobs++; S.day.jobs++; earn(n); const done = job.done + 1; if (won) { close(); skillWon(t.k); } else openJob({ elder: true, done }); hud(); save(); return; }
   if (chest) { S.puzzles++; close(); take(chest); } else {
-    S.jobs++; S.work++; S.day.jobs++; earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); did('job'); fox.spin = .5; toast('coin', n, T.earned(n)); homeward = false;
+    S.jobs++; S.work++; S.day.jobs++; earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { if (S.won) m.fill = 0; m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); did('job'); fox.spin = .5; toast('coin', n, T.earned(n));
+    if (S.last) { S.last = 0; cheer = 3; burst(CAMP.x, CAMP.z, [C.red, C.sun, C.blue, C.pink, C.white], 60, 3); }
   }
   if (won) { burst(hero.x, hero.z, [C.sun, C.red, C.white, C.blue], 60, 2); SOUND.play('win'); skillWon(t.k); }
   hud(); save();
@@ -230,6 +236,7 @@ const d2 = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.
 function pointAt() {
   if (gift) return [gift.x, gift.z]; if (guest) return [guest.x, guest.z];
   if (remain() <= 0) return [CAMP.x, CAMP.z];
+  if (S.last) return finale && finale < 4.5 ? null : [CAMP.x, CAMP.z];
   if (S.won) { if (S.isle === last()) return null; const [x, z] = ready() ? [BOATX, boatZ] : ELDER; return Math.hypot(hero.x - x, hero.z - z) > 5 ? [x, z] : null; }
   if (full()) return [CAMP.x, CAMP.z];
   const here = Z[cellAt(hero.x, hero.z)], finish = !S.clean.includes(here) && zoneDone(here) > .5;
@@ -281,11 +288,11 @@ function begin(s, byBoat) {
   S = { ...fresh(), ...s }; S.lang = F.lang; newDay(); if (built !== S.isle) buildWorld(S.isle); thin.clear();
   // The islands of 1.5 have new outlines. In a save from before, the parts that were clear stay clear, and the others start anew.
   if (S.won) D.fill(0); else { D.set(D0); if (S.redo) { for (let a = 0; a < TILES; a++) if (S.clean.includes(Z[a])) D[a] = 0; } else if (S.snow) unpackSnow(S.snow); }
-  if (S.redo) { S.redo = 0; S.x = S.z = null; } B.fill(clock - 100); count(); sweeps = []; homeward = false; flow = 0; drops = [];
+  if (S.redo) { S.redo = 0; S.x = S.z = null; } B.fill(clock - 100); count(); sweeps = []; cheer = 0; flow = 0; drops = [];
   // A part that is already clear gets its flag quietly.
   S.clean = spots.map((_, k) => k).filter(k => S.won || !zoneLeft[k]); flags.forEach((f, k) => { f.visible = S.clean.includes(k); }); posts.forEach((p, k) => paintPost(p, percent(k)));
   S.got.forEach(i => { if (LOOT[i] && isPet(LOOT[i][0])) meet(LOOT[i][0]); }); for (const k in SITES) if (S[k]) meet(k + S.isle); for (const n of coinAt.keys()) if (!D[n]) showCoin(n);
-  hero.x = S.x ?? CAMP.x; hero.z = S.z ?? CAMP.z + 2.4; hero.a = 0; if (byBoat) { hero.x = BOATX * .92; hero.z = boatZ * .92 - 1.2; hero.a = Math.atan2(CAMP.x - hero.x, CAMP.z - hero.z); } play = errand = null; flutter = []; lookout = 0; finale = 0; view = null; eyeSet = false; campLatch = boatLatch = elderLatch = true; bedtime = warned = false; jump = moved = idle = roast = steam = blocked = 0; if (guest) world.remove(guest.m); if (gift) world.remove(gift.m); gift = guest = null; guestIn = 55; giftIn = 12; wasFull = full(); if (elder) { elder.f.parent?.remove(elder.f); elder = null; } if (S.won) callElder(true);
+  hero.x = S.x ?? CAMP.x; hero.z = S.z ?? CAMP.z + 2.4; hero.a = 0; if (byBoat) { hero.x = BOATX * .92; hero.z = boatZ * .92 - 1.2; hero.a = Math.atan2(CAMP.x - hero.x, CAMP.z - hero.z); } play = errand = null; flutter = []; lookout = 0; finale = 0; view = null; eyeSet = false; campLatch = boatLatch = elderLatch = true; bedtime = warned = false; jump = moved = idle = roast = steam = blocked = 0; if (guest) world.remove(guest.m); if (gift) world.remove(gift.m); gift = guest = null; guestIn = 55; giftIn = 12; wasFull = full(); if (elder) { elder.f.parent?.remove(elder.f); elder = null; } if (S.won && !S.last) callElder(true);
   layLoot(); layDecor(); Object.keys(SITES).forEach(dressBuild); dressPip(); dressBoat(); callMates(); if (S.tut < 3) campLatch = !full();
   pines.forEach(t => { if (t.cap) { t.cap.visible = true; t.cap.scale.setScalar(1); } }); plants.forEach(t => { if (t.tree) { t.grow = 0; t.scale.setScalar(.001); } }); beds.forEach(m => { m.done = false; m.spots.forEach(f => { f.g = depth(f.x, f.z) ? 0 : 1; }); }); plantBeds(0, true);
   sendLand(true); if (!S.quest || S.quest.over || S.quest.isle !== S.isle) nextWish(); labels(); picsWanted = true; const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; if (!shots[pk]) shoot([pk]); hud(); hello();
@@ -311,7 +318,7 @@ function frame(now) {
 }
 // A tap on the fire, on an animal, a helper or the grown-up fox: each one answers.
 function tapAt(x, y) {
-  if (sail3.on) return tapSea(x, y); const r = $('view').getBoundingClientRect(), far = (px, py, pz) => { v1.set(px, py, pz).project(camera); return Math.hypot((v1.x + 1) / 2 * r.width + r.left - x, (1 - v1.y) / 2 * r.height + r.top - y); }, list = [{ d: far(CAMP.x, ground(CAMP.x, CAMP.z) + .9, CAMP.z), f: pokeFire }];
+  if (sail3.on) return tapSea(x, y); const r = $('view').getBoundingClientRect(), far = (px, py, pz) => { v1.set(px, py, pz).project(camera); return Math.hypot((v1.x + 1) / 2 * r.width + r.left - x, (1 - v1.y) / 2 * r.height + r.top - y); }, list = [{ d: far(CAMP.x, ground(CAMP.x, CAMP.z) + .9, CAMP.z), f: () => toCamp() < 3.4 && cooks() ? openJob() : pokeFire() }];
   loot.filter(l => l.pet && l.free).forEach(l => list.push({ d: far(l.x, l.y + .7, l.z), f: () => greet(l) })); mates.forEach(m => list.push({ d: far(m.x, m.y + .6, m.z), f: () => { m.hop = 1; SOUND.voice(m.k, .8); } }));
   for (const k in decor) { const m = decor[k]; list.push({ d: far(m.position.x, m.position.y + 1, m.position.z) * .8, f: () => goPlay(k) }); }
   if (elder) list.push({ d: far(elder.f.position.x, elder.f.position.y + 1.3, elder.f.position.z), f: () => { elder.hop = 1; SOUND.voice('elder', .8); } }); list.push({ d: far(hero.x, hero.y + 1, hero.z), f: () => { jump = jump || .55; SOUND.voice('pip', .8); } });
@@ -333,7 +340,6 @@ function controls() {
   $('veil').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { SOUND.wake(); ACT[b.dataset.act](b.dataset, b); } });
   $('veil').addEventListener('submit', familySubmit); $('veil').addEventListener('input', familyInput); $('veil').addEventListener('change', familyInput);
   for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['photoBtn', () => PHOTO.snap()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
-  $('homeBtn').onclick = () => { SOUND.wake(); if (toCamp() < 3.4) openJob(); else homeward = true; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
   // A page kept by the browser would not know what happened on the home island: it is read anew.
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });

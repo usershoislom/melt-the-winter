@@ -81,28 +81,37 @@ function openJob({ chest, elder: lesson, done = 0 } = {}) {
   sheet(`<div class="top">${lesson ? pic('elder', 'mini') : icon(chest ? 'lock' : 'fire')}${lesson || chest ? '' : `<span class="part" style="--c:${SIGNS[part][1]}">${icon(SIGNS[part][0])}</span>`}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span>${lesson && done ? `<span class="pill run bump">${icon('ok')}${done}</span>` : ''}${VOICE.on() && KEYED.includes(t.kind) && !t.aloud ? MIC('small') : ''}</div><div class="task k-${t.kind}">${demo}${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job' + (lesson ? ' lesson' : '')); if (t.lang) startVoice();
   $('sheet').setAttribute('aria-label', chest ? T.locked : t.kind === 'odd' ? T.skills.odd : T.task);
 }
-function key(n) { if (!job || job.v === undefined || !$('ok')) return; job.v = n === '' ? job.v.slice(0, -1) : job.v.length < 3 ? String(+(job.v + n)) : job.v; $('ans').textContent = job.v || '?'; $('ans').classList.remove('hint'); $('ok').disabled = !job.v; }
+function key(n) { if (!job || job.v === undefined || job.hold || !$('ok')) return; job.v = n === '' ? job.v.slice(0, -1) : job.v.length < 3 ? String(+(job.v + n)) : job.v; $('ans').textContent = job.v || '?'; $('ans').classList.remove('hint'); $('ok').disabled = !job.v; }
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 function miss(el) {
   const t = job.t; job.bad++; SOUND.play('wrong'); buzz(20); shake(el); $('msg').textContent = ''; $('msg').textContent = T.no;
   if (t.kind === 'clock') $('help').innerHTML = face(t.h, t.m, true); else if ($('help')) { $('help').innerHTML = helpFor(t); fillPics(); }
+  if (THINK.includes(t.kind)) think();
+}
+// Sums: after a mistake the answers rest for five seconds, so that the child looks at the picture and does not just try every number.
+const THINK = ['sum', 'sign', 'row', 'clock', 'scales'], PAUSE = 5;
+function think() {
+  const j = job, box = $('sheet').querySelector('.keys,.opts'); if (!box || j.hold) return; j.hold = true; box.inert = true; box.classList.add('resting');
+  box.insertAdjacentHTML('beforeend', `<div class="think" aria-hidden="true"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33"/><circle cx="40" cy="40" r="33" pathLength="100" style="animation-duration:${PAUSE}s"/></svg><b>${PAUSE}</b></div>`);
+  const w = box.lastChild; let n = PAUSE; const tick = () => { if (job !== j) return; if (--n > 0) { w.lastChild.textContent = n; setTimeout(tick, 1000); return; } w.remove(); box.inert = false; box.classList.remove('resting'); j.hold = false; }; setTimeout(tick, 1000);
 }
 function check() {
-  if (!job || !job.v) return; if (+job.v === job.t.ans) return solved();
+  if (!job || !job.v || job.hold) return; if (+job.v === job.t.ans) return solved();
   miss($('ans')); job.v = ''; $('ok').disabled = true;
   // After three mistakes the answer shows faintly: the child writes it in and goes on.
   $('ans').textContent = job.bad > 2 ? job.t.ans : '?'; $('ans').classList.toggle('hint', job.bad > 2);
 }
 function choose(i, b) {
-  const t = job.t; if (job.wait) return; if (!(typeof t.ans === 'number' ? i === t.ans : t.opts[i] === t.ans)) { b.disabled = true; miss(b); return; }
+  const t = job.t; if (job.wait || job.hold) return; if (!(typeof t.ans === 'number' ? i === t.ans : t.opts[i] === t.ans)) { b.disabled = true; miss(b); return; }
   // The extra thing flies into the bin, so that the child sees what the task was about.
   if (t.kind !== 'odd' || calm) return solved(); const j = job, im = b.firstChild, a = im.getBoundingClientRect(), z = $('bin').getBoundingClientRect(); job.wait = true; b.classList.add('gone'); $('bin').classList.add('eat'); SOUND.play('button'); im.style.transform = `translate(${z.left + z.width / 2 - a.left - a.width / 2}px,${z.top + z.height / 2 - a.top - a.height / 2}px) scale(.2) rotate(40deg)`; setTimeout(() => job === j && solved(), 520);
 }
 function card(i, b) {
-  if (job.wait || job.open.includes(i) || b.classList.contains('done')) return;
+  if (job.wait || b.classList.contains('done')) return; if (job.peek) { const own = job.open.includes(i); job.peek(); if (own) return; } if (job.open.includes(i)) return;
   const all = [...document.querySelectorAll('.cardsgame button')]; b.classList.add('up'); job.open.push(i); SOUND.play('button'); if (job.open.length < 2) return;
   const [p, q] = job.open, same = job.t.cards[p] === job.t.cards[q]; job.tries++;
-  if (same) { [p, q].forEach(k => all[k].classList.add('done')); job.open = []; job.found++; SOUND.play('coin'); if (job.found === job.t.ans) { job.bad = job.tries > job.t.ans * 2.4 ? 1 : 0; job.wait = true; const j = job; setTimeout(() => job === j && solved(), 350); } return; }
-  job.wait = true; const j = job; setTimeout(() => { if (job !== j) return; [p, q].forEach(k => all[k].classList.remove('up')); job.open = []; job.wait = false; }, 850);
+  if (same) { [p, q].forEach(k => all[k].classList.add('done')); job.open = []; job.found++; SOUND.play('coin'); if (job.found === job.t.ans) { job.bad = job.tries > job.t.ans * 2.4 ? 1 : 0; job.wait = true; const j = job; setTimeout(() => job === j && solved(), 250); } return; }
+  // Two different cards close soon by themselves, and at once when the child taps the next one.
+  const j = job, shut = () => { clearTimeout(late); j.peek = null; j.open = []; [p, q].forEach(k => all[k].classList.remove('up')); }, late = setTimeout(() => job === j && shut(), 550); j.peek = shut;
 }
 Object.assign(ACT, { key: d => { key(d.i); SOUND.play('button'); }, del: () => key(''), check, choose: (d, b) => choose(+d.i, b), card: (d, b) => card(+d.i, b) });
