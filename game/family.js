@@ -14,7 +14,7 @@ function loadFamily(old) {
   if (!F.soft) { F.soft = 1; F.sounds = {}; F.vol = 2; }
 }
 function addKid(name, age) { const id = Math.max(0, ...F.kids.map(k => k.id)) + 1, k = { id, name, photo: '', age, key: `${FIRSTKEY}-${id}` }; F.kids.push(k); store.set(k.key, fresh()); saveF(); return k; }
-function playAs(k) { if (k !== kid()) { save(); F.cur = k.id; saveF(); begin(upgrade(store.get(k.key), k.age)); } }
+function playAs(k) { if (k !== kid()) { save(); F.cur = k.id; saveF(); begin(upgrade(store.get(k.key), k.age)); if (!MODELS.all(standing())) { $('fade').classList.add('on'); unveil(); } } }
 function askWho() { sheet(`<div class="kids">${F.kids.map(k => `<button data-act="who" data-i="${k.id}">${avatar(k)}<b>${esc(kidName(k))}</b></button>`).join('')}</div>`, 'wide', true); $('sheet').setAttribute('aria-label', T.who); }
 
 // The honour board: photo, name, what has been learned. Children open it from the album, grown-ups fill it in.

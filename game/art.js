@@ -1,4 +1,4 @@
-// Figures made in Blender (art/), and the surfaces they are drawn with. Uses three.global.js and models.js.
+// Figures made in Blender (art/), and the surfaces they are drawn with. Uses three.global.js, unpack.js, load.js and models.js.
 const ART = { time: { value: 0 } };
 // Every corner knows its gloss, its own light and its kind of surface; fur, wood grain, plaster and knitting are drawn by the
 // graphics chip in the finest detail the screen can show, so nothing turns into squares up close.
@@ -66,31 +66,49 @@ diffuseColor.rgb*=1.+g*.34*near;}`)
 }
 const MAT = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 }));
 
+// Figures come in packs (models/*.bin, made by art/pack.py). A figure can be asked for at any time: until its pack is there it is empty
+// but has its size, and it fills in by itself. MODELS.with() waits for packs, MODELS.has() tells whether a figure is there.
 const MODELS = (() => {
-  const text = atob(MODEL_DATA), extra = typeof MORE_DATA === 'string' ? atob(MORE_DATA) : '', first = text.length, bytes = new Uint8Array(first + extra.length), made = {}, line = new Uint16Array(256);
-  for (let i = 0; i < first; i++) bytes[i] = text.charCodeAt(i);
-  // The home island brings a few figures of its own (home/models.js).
-  if (extra) { for (let i = 0; i < extra.length; i++) bytes[first + i] = extra.charCodeAt(i); for (const k in MORE_HEAD) { const h = MORE_HEAD[k].slice(); h[2] += first; MODEL_HEAD[k] = h; } }
+  const made = {}, line = new Uint16Array(256), where = {}, open = {}, waiting = {}, asked = {}, news = [];
+  for (const p in MODEL_PACKS) for (const name of MODEL_PACKS[p].split(' ')) where[name] = p;
   for (let i = 0; i < 256; i++) { const c = i / 255; line[i] = Math.round((c < .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4) * 65535); }
+  const ask = p => asked[p] ||= Promise.all([NET.get(NET.pack(p)), UNPACK.default.ready]).then(([b]) => {
+    const n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), all = new Uint8Array(b); let v = 4 + n, i = v + list.reduce((s, f) => s + f[4], 0);
+    open[p] = {}; for (const [name, points, corners, step, vs, is] of list) { open[p][name] = [points, corners, step, all.subarray(v, v += vs), all.subarray(i, i += is)]; }
+    NET.drop(NET.pack(p)); for (const f of [...(waiting[p] || []), ...news]) try { f(); } catch (e) { console.error('figures', p, e); } delete waiting[p];
+  });
   // tint: a colour for the parts that are painted in shades of grey (leaves, crystals).
-  return (name, tint) => {
+  function fill(g, name, tint) {
+    const [n, corners, step, vs, is] = open[where[name]][name], [lx, ly, lz] = MODEL_HEAD[name], raw = new Uint8Array(n * 16), wide = n > 65535, ix = new (wide ? Uint32Array : Uint16Array)(corners), D = UNPACK.default;
+    D.decodeVertexBuffer(raw, n, 16, vs); D.decodeIndexBuffer(new Uint8Array(ix.buffer), corners, wide ? 4 : 2, is);
+    const at = new Uint16Array(raw.buffer), turn = new Int8Array(raw.buffer), p = new Float32Array(n * 3), nn = new Int8Array(n * 3), ff = new Uint8Array(n * 3), c4 = new Uint16Array(n * 3), t = tint && new THREE.Color(tint);
+    for (let i = 0, a = 0, o = 0; i < n; i++, a += 3, o += 16) {
+      p[a] = lx + at[o / 2] * step; p[a + 1] = ly + at[o / 2 + 1] * step; p[a + 2] = lz + at[o / 2 + 2] * step;
+      let x = turn[o + 6] / 127, y = turn[o + 7] / 127; const z = 1 - Math.abs(x) - Math.abs(y), under = Math.max(-z, 0); x += x >= 0 ? -under : under; y += y >= 0 ? -under : under; const k = 127 / Math.hypot(x, y, z); nn[a] = Math.round(x * k); nn[a + 1] = Math.round(y * k); nn[a + 2] = Math.round(z * k);
+      const r = raw[o + 8], e = raw[o + 9], b = raw[o + 10]; ff[a] = raw[o + 11]; ff[a + 1] = raw[o + 12]; ff[a + 2] = raw[o + 13];
+      if (t && Math.abs(r - e) < 9 && Math.abs(e - b) < 30 && r < 250) { const q = line[e] / .52; c4[a] = Math.min(65535, t.r * q); c4[a + 1] = Math.min(65535, t.g * q); c4[a + 2] = Math.min(65535, t.b * q); } else { c4[a] = line[r]; c4[a + 1] = line[e]; c4[a + 2] = line[b]; }
+    }
+    lay(g, p, nn, c4, ff, ix);
+  }
+  function lay(g, p, nn, c4, ff, ix) { g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(c4, 3, true)); g.setAttribute('fx', new THREE.BufferAttribute(ff, 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); }
+  function get(name, tint) {
     const key = name + (tint || ''); if (made[key]) return made[key];
-    const h = MODEL_HEAD[name]; if (!h) throw Error('No figure ' + name);
-    const [n, faces, at, lx, ly, lz, sx, sy, sz] = h, wide = n > 65535, g = new THREE.BufferGeometry(); let o = at;
-    const take = (T, k) => { const a = new T(bytes.buffer.slice(o, o + k * T.BYTES_PER_ELEMENT)); o += k * T.BYTES_PER_ELEMENT; return a; };
-    const q = take(Uint16Array, n * 3), ix = take(wide ? Uint32Array : Uint16Array, faces * 3), nn = take(Int8Array, n * 3), cc = take(Uint8Array, n * 3), ff = take(Uint8Array, n * 3), p = new Float32Array(n * 3), c4 = new Uint16Array(n * 3);
-    for (let i = 0; i < n; i++) { p[i * 3] = lx + q[i * 3] / 65535 * sx; p[i * 3 + 1] = ly + q[i * 3 + 1] / 65535 * sy; p[i * 3 + 2] = lz + q[i * 3 + 2] / 65535 * sz; }
-    const t = tint && new THREE.Color(tint);
-    for (let i = 0; i < n; i++) { const a = i * 3, r = cc[a], e = cc[a + 1], b = cc[a + 2]; if (t && Math.abs(r - e) < 9 && Math.abs(e - b) < 30 && r < 250) { const k = line[e] / 65535 / .52; c4[a] = Math.min(65535, t.r * k * 65535); c4[a + 1] = Math.min(65535, t.g * k * 65535); c4[a + 2] = Math.min(65535, t.b * k * 65535); } else { c4[a] = line[r]; c4[a + 1] = line[e]; c4[a + 2] = line[b]; } }
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(c4, 3, true)); g.setAttribute('fx', new THREE.BufferAttribute(ff, 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-    g.keep = true; return made[key] = g;
-  };
+    const h = MODEL_HEAD[name], pack = where[name]; if (!h) throw Error('No figure ' + name);
+    const g = made[key] = new THREE.BufferGeometry(), size = new THREE.Vector3(h[3], h[4], h[5]); g.keep = true;
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(h[0], h[1], h[2]), new THREE.Vector3(h[0], h[1], h[2]).add(size)); g.boundingSphere = new THREE.Sphere(g.boundingBox.getCenter(new THREE.Vector3()), size.length() / 2);
+    if (open[pack]) fill(g, name, tint); else { lay(g, new Float32Array(0), new Int8Array(0), new Uint16Array(0), new Uint8Array(0), new Uint16Array(0)); (waiting[pack] ||= []).push(() => fill(g, name, tint)); ask(pack); }
+    return g;
+  }
+  get.with = packs => Promise.all(packs.map(ask)); get.all = packs => packs.every(p => open[p]); get.onpack = f => news.push(f);
+  // Whether everything a group is made of is there.
+  get.has = o => { let ok = true; o.traverse(m => { if (m.isMesh && m.geometry.keep && !m.geometry.index.count) ok = false; }); return ok; };
+  return get;
 })();
 // The same figure with fewer triangles, for when it is far away: corners that lie close together become one.
 const COARSE = new Map();
 function coarse(g) {
-  if (COARSE.has(g)) return COARSE.get(g);
-  g.computeBoundingBox(); const p = g.attributes.position.array, n = g.attributes.normal.array, box = g.boundingBox, size = box.getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / 17, home = new Map(), to = new Uint32Array(p.length / 3), out = [];
+  if (g.cell) return g; if (COARSE.has(g)) return COARSE.get(g);
+  const p = g.attributes.position.array, n = g.attributes.normal.array, box = g.boundingBox, size = box.getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / 17, home = new Map(), to = new Uint32Array(p.length / 3), out = [];
   for (let i = 0; i < to.length; i++) { const a = i * 3, key = `${Math.floor((p[a] - box.min.x) / cell)},${Math.floor((p[a + 1] - box.min.y) / cell)},${Math.floor((p[a + 2] - box.min.z) / cell)},${n[a] > 0},${n[a + 1] > 0},${n[a + 2] > 0}`; if (!home.has(key)) home.set(key, i); to[i] = home.get(key); }
   for (let i = 0, ix = g.index.array; i < ix.length; i += 3) { const a = to[ix[i]], b = to[ix[i + 1]], c = to[ix[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
   const l = new THREE.BufferGeometry(); for (const k in g.attributes) l.setAttribute(k, g.attributes[k]); l.setIndex(out); l.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); l.keep = true; l.cell = cell; COARSE.set(g, l); return l;

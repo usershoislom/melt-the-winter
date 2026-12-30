@@ -15,10 +15,12 @@ function figure(id) {
   if (id === 'home.carrot') g.children[0].rotation.z = -.5; if (id === 'home.log') g.children[0].rotation.y = .5;
   g.rotation.y = id === 'boat' ? .75 : id === 'home.log' ? 0 : id === 'home.bundle' ? -.6 : -.45; return g;
 }
+// late: pictures whose figures are still on their way; they are tried again when a pack arrives.
+const late = new Set(); MODELS.onpack(() => { late.clear(); picsWanted = true; });
 function shoot(ids) {
   const pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2()); renderer.setPixelRatio(1); renderer.setSize(PICSIZE, PICSIZE, false); renderer.setClearColor(0, 0);
   for (const id of ids) {
-    const g = figure(id); studio.add(g); g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g, true), c = box.getCenter(new Vector3()), d = box.getSize(new Vector3()), r = Math.hypot(Math.max(d.x, d.z * .8), d.y) / 2 + d.z * .11;
+    const g = figure(id); if (!MODELS.has(g)) { late.add(id); continue; } studio.add(g); g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g, true), c = box.getCenter(new Vector3()), d = box.getSize(new Vector3()), r = Math.hypot(Math.max(d.x, d.z * .8), d.y) / 2 + d.z * .11;
     if (id === 'broom') lens.zoom = 1.45; else lens.zoom = 1; lens.updateProjectionMatrix(); lens.position.set(c.x, c.y + r * .85, c.z + r * 3.8); lens.lookAt(c); renderer.render(studio, lens);
     const cv = document.createElement('canvas'); cv.width = cv.height = PICSIZE; cv.getContext('2d').drawImage(renderer.domElement, 0, 0); shots[id] = cv.toDataURL(); studio.remove(g);
   }
@@ -26,7 +28,7 @@ function shoot(ids) {
 }
 function pic(id, c = '') { if (!shots[id]) picsWanted = true; return `<img alt="" class="${c}" data-pic="${id}"${shots[id] ? ` src="${shots[id]}"` : ''}>`; }
 function fillPics(most = 3) {
-  if (!picsWanted) return; const empty = [...document.querySelectorAll('img[data-pic]:not([src])')], ids = [...new Set(empty.map(i => i.dataset.pic))].filter(k => !shots[k]).slice(0, most);
+  if (!picsWanted) return; const empty = [...document.querySelectorAll('img[data-pic]:not([src])')], ids = [...new Set(empty.map(i => i.dataset.pic))].filter(k => !shots[k] && !late.has(k)).slice(0, most);
   if (ids.length) shoot(ids); for (const i of empty) if (shots[i.dataset.pic]) i.src = shots[i.dataset.pic]; picsWanted = empty.some(i => !shots[i.dataset.pic]);
 }
 const show = (k, c = '') => ICON[k] ? icon(k, c) : pic(k, c);

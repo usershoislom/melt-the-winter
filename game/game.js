@@ -245,6 +245,10 @@ function pointAt() {
   return snowGoal && Math.hypot(snowGoal[0] - hero.x, snowGoal[1] - hero.z) > (S.tut > 1 ? 3 : 1.6) ? snowGoal : null;
 }
 
+// The figures of what is around Pip now. When the connection is slow, the loading sign stays until they are there.
+const standing = () => sail3.on ? ['extra', ...[0, 1, 2, 3].filter(w => w * 3 <= S.open).map(w => 'world' + w)] : ['world' + W.w, ...(S.tool || S.pack ? ['goods' + W.w] : [])];
+function unveil() { MODELS.with(standing()).then(() => { $('fade').classList.remove('on'); }); }
+
 const ofIsle = s => Object.fromEntries(Object.keys(freshIsle()).map(k => [k, s[k]]));
 // The next island. Coins, clothes, boots, helpers and finds sail along; every world has its own tools, shared by its three islands.
 // byBoat: the boat has just come from the sea.
@@ -252,7 +256,7 @@ function sail(i, byBoat) {
   if (i === S.isle) return; $('veil').hidden = true; $('sheet').innerHTML = ''; $('fade').classList.add('on'); SOUND.play('button');
   setTimeout(() => {
     const saves = S.saves.slice(), sets = S.sets.slice(), { pc, ...next } = S.saves[i] || {}, w = ISLES[i].w; saves[i] = null; saves[S.isle] = { ...ofIsle(state()), pc: Math.round(100 - left() * 100) }; sets[W.w] = [S.tool, S.pack];
-    const [tool, pack] = sets[w] || [0, 0]; begin({ ...S, ...freshIsle(), ...next, saves, sets, tool, pack, isle: i }, byBoat); if (sail3.on) closeSea(); save(); $('fade').classList.remove('on');
+    const [tool, pack] = sets[w] || [0, 0]; begin({ ...S, ...freshIsle(), ...next, saves, sets, tool, pack, isle: i }, byBoat); if (sail3.on) closeSea(); save(); unveil();
   }, calm ? 0 : 420);
 }
 // The day: minutes count only while the game is open and seen.
@@ -350,12 +354,12 @@ async function warmUp() {
   const spare = model('coin'); spare.material = GHOST; spare.scale.setScalar(.0001); scene.add(spare); [coinMesh, coinGlow, coinShade].forEach(m => { m.visible = true; });
   try { if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 9000))]); else renderer.compile(scene, camera); } catch { /* it is prepared while playing */ }
   requestAnimationFrame(t => {
-    before = t; draw(.016); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); scene.remove(spare);   // waits for the first picture
-    requestAnimationFrame(n => { before = n; frame(n); settled = n + 2500; $('fade').classList.remove('on'); });
+    before = t; draw(.016); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); scene.remove(spare); document.querySelector('#fade .bar')?.remove();   // waits for the first picture
+    requestAnimationFrame(n => { before = n; frame(n); settled = n + 2500; if (sail3.on) unveil(); else $('fade').classList.remove('on'); bringRest(); });
   });
 }
 function boot() {
-  const old = store.get(FIRSTKEY); loadFamily(old?.v ? old : null); $('fade').innerHTML = icon('snow');
+  const old = store.get(FIRSTKEY); loadFamily(old?.v ? old : null); 
   if (!renderer) { S = fresh(); S.lang = F.lang; T = { ...TEXT[F.lang], ...TEXT[F.lang].on[0], ...FAMILY[F.lang] }; $('fade').classList.remove('on'); sheet(`<p>${T.noGl}</p>`, '', true); return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; lighten(); SOUND.set(F.sound, F.sounds, F.vol);
   begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF(); PHOTO.place(() => [scene, sun]);
@@ -364,5 +368,10 @@ function boot() {
   warmUp();
   if (!F.hi) welcome(); else if (F.kids.length > 1) askWho();
 }
-// The first picture shows the loading sign; the work starts right after it.
-requestAnimationFrame(() => setTimeout(boot, 30));
+// Everything else comes while the child is already playing: first what the shop and the next island show.
+function bringRest() {
+  const sounds = SOUND.packs(), next = Math.min(3, Math.floor((S.isle + 1) / 3)), packs = ['goods' + W.w, ...(F.hi ? ['extra', 'heroes'] : ['heroes', 'extra']), ...[next, 0, 1, 2, 3].flatMap(w => ['world' + w, 'goods' + w])];
+  NET.later([sounds[0], () => MODELS.with([packs[0]]), ...sounds.slice(1), ...packs.slice(1).map(p => () => MODELS.with([p]))]);
+}
+// The page shows the loading sign (load.js) until the figures for the first picture are there.
+NET.ready.then(() => MODELS.with(NET.packs)).then(() => requestAnimationFrame(() => setTimeout(boot, 0)));

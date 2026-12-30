@@ -295,4 +295,7 @@ function begin(anew) {
 }
 // A page kept by the browser would show old coins: it is read anew.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-if (!renderer || !MAIN) { location.replace('index.html'); } else { load(); fox.become(MAIN.hero); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); lighten(); controls(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame); }
+if (!renderer || !MAIN) { location.replace('index.html'); } else NET.ready.then(() => MODELS.with(NET.packs)).then(() => {
+  load(); fox.become(MAIN.hero); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); lighten(); controls(); document.querySelector('#fade .bar')?.remove(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame);
+  const sounds = SOUND.packs(); NET.later([...sounds.slice(0, 2), () => MODELS.with(['extra']), ...sounds.slice(2)]);
+});

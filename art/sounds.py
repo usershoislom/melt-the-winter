@@ -3,8 +3,9 @@
 Needs ffmpeg and the internet. Every moment in the game has choices: first the made ones, then the recordings of PICK. The first
 choice is the one the game starts with, and a grown-up can listen to all of them and change it. Sources are listed in game/SOUNDS.md.
 """
-import base64, concurrent.futures as cf, io, json, subprocess, tempfile, urllib.parse, urllib.request, wave
+import concurrent.futures as cf, io, json, subprocess, tempfile, urllib.parse, urllib.request, wave
 from pathlib import Path
+from soundpack import write_main
 import numpy as np
 import voices
 
@@ -99,18 +100,18 @@ def main():
         done = list(pool.map(lambda j: encode(raw(j[1]), j[2], 0), jobs))
     out, voice, notes, size = {}, {}, [], 0
     for (k, s, t), (mp3, length) in zip(jobs, done):
-        text = base64.b64encode(mp3).decode(); size += len(mp3)
+        size += len(mp3)
         if k.startswith('voice '):
-            voice[k[6:]] = text; name = k
+            voice[k[6:]] = mp3; name = k
         else:
-            out.setdefault(k, []).append(text); name = f'{k} {len(out[k])}'
+            out.setdefault(k, []).append(mp3); name = f'{k} {len(out[k])}'
         if callable(s):
             notes.append(f'| {name} | made by art/voices.py | | | {length:.1f} s |')
         else:
             link = f'https://github.com/{s[0]}' if isinstance(s, tuple) else f'https://opengameart.org/content/{s.split("/")[0]}'
             notes.append(f'| {name} | {(s[1] if isinstance(s, tuple) else s).split("/")[-1]} | {"Kenney" if isinstance(s, tuple) else "OpenGameArt"} | {link} | {length:.1f} s |')
     order = [k for k in PICK if k in out] + [k for k in out if k not in PICK]
-    (ROOT / 'game/sounds.js').write_text('// Built by art/sounds.py, see SOUNDS.md. moment: [mp3 as base64, ...], and one voice for every animal\nconst SOUND_DATA = ' + json.dumps({k: out[k] for k in order}, separators=(',', ':')) + ';\nconst VOICE_DATA = ' + json.dumps(voice, separators=(',', ':')) + ';\n', 'utf-8', newline='\n')
+    write_main({k: out[k] for k in order}, voice)
     (ROOT / 'game/SOUNDS.md').write_text('# Sounds\n\nThe first choice for most moments and all voices are made by `art/voices.py`: soft, short, without high notes. The recordings are in the public domain (CC0); they were cut, levelled, softened and turned into mp3 by `art/sounds.py`.\n\n| In the game | File | From | Page | Length |\n| --- | --- | --- | --- | --- |\n' + '\n'.join(notes) + '\n', 'utf-8', newline='\n')
     print(len(done), 'sounds,', size // 1024, 'KB')
 

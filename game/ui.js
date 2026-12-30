@@ -33,10 +33,12 @@ function figure(id) {
   else { g.add(model(id, TINTS[id])); if (id === 'pine') g.add(model('pine.cap')); g.rotation.y = kind === 'heap' ? 0 : -.45; }
   return g;
 }
+// late: pictures whose figures are still on their way; they are tried again when a pack arrives.
+const late = new Set(); MODELS.onpack(() => { late.clear(); picsWanted = true; shown.pack = null; });
 function shoot(ids) {
   const pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2()); renderer.setPixelRatio(1); renderer.setSize(PICSIZE, PICSIZE, false);
   for (const id of ids) {
-    const dark = id.startsWith('dark:'), g = figure(dark ? id.slice(5) : id); studio.add(g); g.updateMatrixWorld(true);
+    const dark = id.startsWith('dark:'), g = figure(dark ? id.slice(5) : id); if (!MODELS.has(g)) { late.add(id); continue; } studio.add(g); g.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g, true), c = box.getCenter(new Vector3()), d = box.getSize(new Vector3()), r = Math.hypot(Math.max(d.x, d.z * .8), d.y) / 2 + d.z * .11;
     lens.position.set(c.x, c.y + r * .62, c.z + r * 3.85); lens.lookAt(c); studio.overrideMaterial = dark ? SHADE : null; renderer.render(studio, lens);
     const cv = document.createElement('canvas'); cv.width = cv.height = PICSIZE; cv.getContext('2d').drawImage(renderer.domElement, 0, 0); shots[id] = cv.toDataURL(); studio.remove(g);
@@ -46,7 +48,7 @@ function shoot(ids) {
 const picId = (id, c) => (/\bdark\b/.test(c) ? 'dark:' : '') + id + (id === 'pip' || id === 'sleep' ? '' : '');
 function pic(id, c = '') { const k = picId(id, c); if (!shots[k]) picsWanted = true; return `<img alt="" class="${c}" data-pic="${k}"${shots[k] ? ` src="${shots[k]}"` : ''}>`; }
 function fillPics(most = 3) {
-  if (!picsWanted) return; const empty = [...document.querySelectorAll('img[data-pic]:not([src])')], ids = [...new Set(empty.map(i => i.dataset.pic))].filter(k => !shots[k]).slice(0, most);
+  if (!picsWanted) return; const empty = [...document.querySelectorAll('img[data-pic]:not([src])')], ids = [...new Set(empty.map(i => i.dataset.pic))].filter(k => !shots[k] && !late.has(k)).slice(0, most);
   if (ids.length) shoot(ids); for (const i of empty) if (shots[i.dataset.pic]) i.src = shots[i.dataset.pic]; picsWanted = empty.some(i => !shots[i.dataset.pic]);
 }
 const face3 = () => { delete shots.pip; delete shots.sleep; };   // Pip looks different after a purchase
@@ -70,7 +72,7 @@ function hud() {
   set('dots', S.clean.join() + '/' + k, () => { $('dots').innerHTML = spots.map((_, i) => `<i class="${S.clean.includes(i) ? 'on' : ''}${i === k ? ' me' : ''}"></i>`).join(''); });
   const stuffed = full(), fill = stuffed ? 100 : Math.min(99, Math.floor(S.fill / cap() * 100));
   set('fill', fill, v => { $('ring').setAttribute('stroke-dasharray', `${v} 101`); $('packNum').textContent = v + '%'; $('pack').classList.toggle('full', stuffed); $('pack').setAttribute('aria-label', T.packed(v)); });
-  const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); $('packPic').src = shots[v]; });
+  const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); if (shots[v]) $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('wish').style.visibility = $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
   set('ear', stuffed, v => { if (v && ALOUD.includes(skillOf(S.isle, loadPart()))) VOICE.warm(); });

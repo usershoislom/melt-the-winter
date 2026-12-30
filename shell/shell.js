@@ -61,6 +61,8 @@
   // Browser: works without the internet after the first visit, and asks not to have progress cleaned up.
   if (shell.place === 'web' && /^https?:$/.test(location.protocol)) {
     if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('shell: offline', e)));
+    // The game tells when it runs and nothing more is needed at once: then the rest is saved, one file after another.
+    shell.offline = keep => navigator.serviceWorker?.ready.then(r => r.active.postMessage(keep)).catch(() => {});
     addEventListener('pointerup', () => navigator.storage?.persist?.().catch(() => {}), { once: true });
   }
 })();

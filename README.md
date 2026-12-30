@@ -23,7 +23,7 @@
 ## Новая версия игры
 
 1. Изменить файлы в `game/` и проверить задания: `node test/tasks.mjs`, домашний остров: `node test/home/story.js` (нужен Playwright).
-2. `python build.py` раскладывает игру по веб-версии и обоим приложениям. Если файла не хватает или игра обращается к чужому сайту, сборка остановится и скажет об этом.
+2. `python build.py` собирает игру в небольшое число сжатых файлов и раскладывает по веб-версии и обоим приложениям. Один раз перед первой сборкой: `cd libs && npm install`, тогда код станет ещё короче (без этого сборка тоже работает). Если файла не хватает или игра обращается к чужому сайту, сборка остановится и скажет об этом.
 3. `python shell/dev/check_web.py` проверяет запуск, сохранение и работу без интернета (нужен Microsoft Edge).
 4. Закоммитить и отправить в `main`, затем `./publish_web.sh` публикует веб-версию (ветка `gh-pages`).
 5. Android, из Git Bash: увеличить `versionCode` и `versionName` в `android/app/build.gradle`, затем `source android/env.sh && cd android && ./gradlew assembleRelease`. APK появится в `android/app/build/outputs/apk/release/`.

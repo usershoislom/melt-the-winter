@@ -135,9 +135,13 @@ h2{margin:0 56px 12px 0;font-size:25px;line-height:1.15;text-wrap:balance;min-he
 .warn{background:#ffe0d6;color:#8f2415;margin-top:12px}
 #fade{position:absolute;inset:0;background:#dff1fa;opacity:0;pointer-events:none;transition:opacity .3s;z-index:6;display:grid;place-items:center}
 #fade.on{opacity:1}
+#fade .i{width:110px;height:110px;animation:turn 3s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+#fade .bar{position:absolute;top:calc(50% + 84px);width:180px;height:14px;border-radius:7px;background:#fffaf0;overflow:hidden}#fade .bar i{display:block;height:100%;border-radius:7px;background:#38b6e0;transform:scaleX(.04);transform-origin:0 0;transition:transform .3s}#fade .bar.slow{animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{opacity:.35}}
 @media(max-height:460px){.look{margin:0}.logs>div{width:150px}.bed i{width:34px;height:34px}.bed img{width:32px;height:32px}.plan>img{max-height:180px}.opts button{min-height:56px}#toast{top:calc(64px + var(--t))}.slots,.slots.much{max-width:460px;grid-template-columns:repeat(10,1fr)}}
 @media(prefers-reduced-motion:reduce){#fade,#toast{transition:none}.bump,.shake,#toast{animation:none!important}}
 </style>
+<script>window.MELT_HOME = 1;</script>
+<script src="load.js"></script>
 </head>
 <body>
 <div id="app">
@@ -152,9 +156,10 @@ h2{margin:0 56px 12px 0;font-size:25px;line-height:1.15;text-wrap:balance;min-he
   <div id="toast" class="off" aria-live="polite"></div>
   <div id="stick" hidden><i></i></div>
   <div id="veil" hidden><section id="sheet" role="dialog" aria-modal="true" tabindex="-1"></section></div>
-  <div id="fade" class="on"></div>
+  <div id="fade" class="on"><svg class="i" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v24M5.600 10l20.800 12M26.400 10L5.600 22M12.500 5.500L16 9l3.500-3.500M12.500 26.500L16 23l3.500 3.500" fill="none" stroke="#3a9be0" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bar"><i></i></span></div>
 </div>
 <script src="three.global.js"></script>
+<script src="unpack.js"></script>
 <script src="models.js"></script>
 <script src="home/models.js"></script>
 <script src="art.js"></script>

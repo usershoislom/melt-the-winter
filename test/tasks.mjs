@@ -2,7 +2,7 @@
 import fs from 'fs';
 import vm from 'vm';
 const game = new URL('../game/', import.meta.url), read = f => fs.readFileSync(new URL(f, game), 'utf8'), box = vm.createContext({});
-vm.runInContext(read('voice-words.js') + read('math.js') + read('voice-tasks.js') + read('text.js') + ['es', 'fr', 'pt'].map(l => read(`text-${l}.js`)).join('') + read('models.js').split('\nconst MODEL_DATA')[0] + ';this.api={SKILLS,MAKE,makeTask,signs,record,nextTask,newSkill,TEXT,KINDS,GOODS,MODEL_HEAD,planFor,LETTERS,SAY,ABC,ALOUD,choicesFor,saidIt,rowAt,beginsWith}', box);
+vm.runInContext(read('voice-words.js') + read('math.js') + read('voice-tasks.js') + read('text.js') + ['es', 'fr', 'pt'].map(l => read(`text-${l}.js`)).join('') + read('models.js') + ';this.api={SKILLS,MAKE,makeTask,signs,record,nextTask,newSkill,TEXT,KINDS,GOODS,MODEL_HEAD,planFor,LETTERS,SAY,ABC,ALOUD,choicesFor,saidIt,rowAt,beginsWith}', box);
 const { SKILLS, makeTask, signs, record, nextTask, TEXT, KINDS, GOODS, MODEL_HEAD, planFor, LETTERS, SAY, ABC, ALOUD, choicesFor, saidIt, rowAt, beginsWith } = box.api;
 let bad = 0, n = 0; const fail = (...m) => { if (bad++ < 20) console.log('FAIL', ...m); };
 for (const m of [...Object.values(KINDS).flat(), ...GOODS]) if (!MODEL_HEAD[m]) fail('no picture', m);

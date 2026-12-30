@@ -1,7 +1,7 @@
-"""Builds game/models.js, all figures of the game.
+"""Builds all figures of the game: game/models/*.bin and game/models.js (see pack.py).
 
 Run: python art/build.py [first letters of names]   With names only those are made again, the rest come from art/.cache.
-Needs Python 3.13 with: pip install bpy numpy scipy scikit-image. Look at the result in art/preview.html.
+Needs Python 3.13 with: pip install bpy numpy scipy scikit-image meshoptimizer. Look at the result in art/preview.html.
 """
 import pickle
 import subprocess
@@ -35,6 +35,8 @@ def work(share, of, only):
 
 def main(only):
     CACHE.mkdir(exist_ok=True)
+    if only and not (CACHE / 'all').exists():
+        sys.exit('The first time all figures have to be made: run it without names.')
     of = 4
     jobs = [subprocess.Popen([sys.executable, __file__, '--share', str(i), str(of), *only]) for i in range(of)]
     if any([j.wait() for j in jobs]):
@@ -50,8 +52,8 @@ def main(only):
         made.update(fresh)
         part.unlink()
     store.write_bytes(pickle.dumps(made))
-    from shapes import write
-    write(HERE.parent / 'game/models.js', dict(sorted(made.items())), '// Built by art/build.py: every figure of the game. name: [points, faces, where it starts, low corner, size]\n')
+    from pack import write
+    write(made)
 
 
 if __name__ == '__main__':

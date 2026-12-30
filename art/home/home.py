@@ -1,8 +1,8 @@
-"""Figures only the home island has: game/home/models.js. The rest of its figures come from the main game's models.js.
+"""Figures only the home island has: game/models/home.bin and game/home/models.js. The rest of its figures come from the main game.
 
 Run: python art/home/home.py [first letters of names]
 """
-import json, math, pickle, base64, sys
+import math, pickle, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from shapes import *
@@ -265,7 +265,9 @@ MAKERS = [tools, wood, building, garden, furniture, room]
 # What the island takes from the main game.
 def main(only):
     store, made = HERE / '.cache', {}
-    if only and store.exists():
+    if only and not store.exists():
+        sys.exit('The first time all figures have to be made: run it without names.')
+    if only:
         made = pickle.loads(store.read_bytes())
     shapes.ONLY = only
     for make in MAKERS:
@@ -274,10 +276,8 @@ def main(only):
             if fig.parts:
                 made[name] = fig.pack(); print(f'{name:18} {made[name][0][1]:6} faces')
     store.write_bytes(pickle.dumps(made))
-    head, blob, at = {}, [], 0
-    for name, ((points, faces, *place), data) in sorted(made.items()):
-        head[name] = [points, faces, at, *place]; blob.append(data); at += len(data)
-    (HERE.parent.parent / 'game/home/models.js').write_text('// Built by art/home/home.py: figures only the home island uses; the rest come from the main game. name: [points, faces, where it starts, low corner, size]\nconst MORE_HEAD = ' + json.dumps(head, separators=(',', ':')) + ';\nconst MORE_DATA = "' + base64.b64encode(b''.join(blob)).decode() + '";\n', 'utf-8', newline='\n')
+    from pack import write
+    write(made, home=True)
 
 
 if __name__ == '__main__':

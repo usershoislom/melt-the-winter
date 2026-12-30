@@ -23,6 +23,9 @@ function groundAt(i, x, z, out) {
 
 const ocean = new THREE.Scene(), seaEye = new Vector3(), seaAim = new Vector3(), tint = new Color();
 const sail3 = { on: false, x: 0, z: 0, a: 0, v: 0, t: 0, goal: -1, from: 0, left: false, land: -1, landT: 0, moved: 0, knock: 0 };
+// Islands are far away: simpler figures are enough.
+const thinner = props => props.traverse(o => { if (o.isMesh && o.geometry.keep && o.geometry.index.count > 2400) o.geometry = coarse(o.geometry); });
+MODELS.onpack(() => minis.forEach(m => thinner(m.props)));
 let raft, minis = [], ripples, fishes = [], ducks = [], waterMat, seaArrow, seaWorld = null;
 ocean.background = new Color(); { const s = new THREE.DirectionalLight('#fff1dc', 2.5); s.position.set(-9, 20, 12); ocean.add(new THREE.HemisphereLight('#eaf6ff', '#9fc4d6', 1.6), s); }
 // One island as a small model: its outline, covered parts higher than clear ones, a few trees, the building, a flag when it is done.
@@ -39,7 +42,7 @@ function makeMini(i) {
   for (let n = 0; n < 9; n++) { const a = n * .7 + q(), d = w.shore(Math.atan2(Math.sin(a), Math.cos(a))) * (.45 + q() * .34), x = Math.cos(a) * d, z = Math.sin(a) * d, st = w.sites[w.build]; if (Math.hypot(x - st[0], z - st[1]) < 8 || Math.hypot(x - CAMP.x, z - CAMP.z) < 6 || w.pond && Math.hypot(x - w.pond[0], z - w.pond[1]) < 6) continue; const m = put(groundAt(i, x, z, col) === 3 || n % 2 ? w.make.stand(n) : w.make.tree(n), x, z, .72 + q() * .25); if (m.cap) m.cap.visible = groundAt(i, x, z, col) === 3 && !w.w; }
   if (open && s) { const k = w.build, [x, z, r] = w.sites[k]; if (s.found?.includes(k)) { const b = put(w.make[k](), x, z, .95); b.rotation.y = r; if (!s[k]) b.traverse(o => { if (o.isMesh && o.material === MAT) o.material = GREY; }); if (b.beam) b.beam.visible = false; } put(camp(w.w), CAMP.x, CAMP.z, .55); }
   if (s?.won) { g.flag = put(makeFlag(), 0, -4, 1.5); }
-  props.traverse(o => { if (o.isMesh && o.geometry.keep && o.geometry.index.count > 2400) o.geometry = coarse(o.geometry); });
+  thinner(props);
   // An island that cannot be reached yet hides in a cloud.
   if (!open) { const white = new THREE.MeshLambertMaterial({ color: w.w === 3 ? '#cfc6f5' : '#ffffff', emissive: '#8f9aa3', emissiveIntensity: .55 }), cloud = g.cloud = new THREE.Group(); for (let n = 0; n < 34; n++) { const a = n * 2.4, k = Math.sqrt(n / 34), d = k * w.shore(Math.atan2(Math.sin(a), Math.cos(a))) * MINI * .92, m = new THREE.Mesh(ball, white), s = (1.25 + q() * .9) * (1.25 - k * .4); m.position.set(Math.cos(a) * d, 1.7 + (1 - k) * 1.1 + q() * .5, Math.sin(a) * d); m.scale.set(s * 1.15, s * .72, s); m.at = m.position.y; cloud.add(m); } g.add(cloud); }
   g.add(props); g.position.set(PLOTS[i][0], 0, PLOTS[i][1]); return g;
@@ -73,7 +76,7 @@ function isleTag(i) {
 // Leaving the pier: a short fade, then the sea. goal: an island to sail to without steering.
 function setSail(goal = -1) {
   if (goal === S.isle && !sail3.on) return close(); $('veil').hidden = true; $('sheet').innerHTML = ''; if (sail3.on) { sail3.goal = goal; sail3.left = goal !== sail3.from || sail3.left; hud(); return; }
-  save(); SOUND.play('surprise'); $('fade').classList.add('on'); setTimeout(() => { openSea(goal); drawSea(.016); $('fade').classList.remove('on'); }, calm ? 0 : 420);
+  save(); SOUND.play('surprise'); $('fade').classList.add('on'); setTimeout(() => { openSea(goal); drawSea(.016); unveil(); }, calm ? 0 : 420);
 }
 function landOn(i) { const o = sail3; if (o.land >= 0) return; o.land = i; o.landT = 0; o.v = 0; letGo(); SOUND.play('meadow'); }
 function ashore() {

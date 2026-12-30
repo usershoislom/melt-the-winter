@@ -414,13 +414,3 @@ def shade(v, f, n, reach, ground, extra=()):
                 hit += 1 - e / reach * .8
         out[i] = hit / len(d)
     return out
-
-
-def write(path, made, notes):
-    """All meshes in one file. Positions take 2 bytes each, everything else one."""
-    head, blob, tris, at = {}, [], 0, 0
-    for name, ((points, faces, *place), data) in made.items():
-        head[name] = [points, faces, at, *place]
-        blob.append(data); at += len(data); tris += faces
-    path.write_text(notes + 'const MODEL_HEAD = ' + json.dumps(head, separators=(',', ':')) + ';\nconst MODEL_DATA = "' + base64.b64encode(b''.join(blob)).decode() + '";\n', 'utf-8', newline='\n')
-    print(f'{len(made)} meshes, {tris} faces, {at // 1024} KB')

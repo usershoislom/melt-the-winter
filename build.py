@@ -1,9 +1,9 @@
 """Puts the game from game/ into the web version and the two app projects. Run: python build.py
 
-game/ is a plain copy of the game's source and is never edited here. To take a new version,
-replace the files in game/ and run this again.
+game/ is the source and opens as it is. The built game holds the same in few files: the code of a page in one file packed with gzip,
+figures and sounds in packs, names that change with the contents (folder f/), and the way in (game/load.js) written into the page.
 """
-import hashlib, json, re, shutil, sys
+import gzip, hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -18,7 +18,7 @@ WEB_HEAD = '''<meta name="theme-color" content="#b9d3e6">
 <meta name="apple-mobile-web-app-title" content="Melt the Winter">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-48.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 '''
 
@@ -34,7 +34,7 @@ def game_files():
         if html.count('<head>') != 1:
             problems.append(f'{page} has no plain <head> tag to add the shell to')
     for p in files:
-        if p.suffix in ('.js', '.html', '.css') and p.name != 'three.global.js':
+        if p.suffix in ('.js', '.html', '.css') and p.name not in ('three.global.js', 'unpack.js', 'gunzip.js'):
             for url in re.findall(r'''["'(](https?://[^"')\s]+)''', p.read_text('utf-8')):
                 if not url.startswith('http://www.w3.org/'):
                     problems.append(f'{p.name} uses an outside address: {url}')
@@ -43,37 +43,78 @@ def game_files():
     return files, pages
 
 
-def lay(target, files, pages, head):
+def esbuild():
+    """The shrinker of code (cd libs && npm install). Without it the code goes in as it is written, which works just as well."""
+    return ['node', str(ROOT / 'libs/shrink.mjs')] if (ROOT / 'libs/node_modules/esbuild').exists() and shutil.which('node') else None
+
+
+def shrink(text, kind='js'):
+    tool = esbuild()
+    if not tool:
+        return text
+    return subprocess.run([*tool, kind], input=text.encode(), stdout=subprocess.PIPE, check=True).stdout.decode()
+
+
+def bundle(pages):
+    """What the pages load, as few small files. Returns {name in out folder: bytes} and the pages without their lists of scripts."""
+    out, table = {}, {}
+
+    def add(key, data):
+        """A file whose name carries a mark of its contents: once on the device, it never has to be fetched again."""
+        path = Path(key); name = f'f/{path.stem}-{hashlib.sha256(data).hexdigest()[:10]}{path.suffix}'
+        out[name] = data; table[key] = [name, len(data)]
+        return name
+
+    code = lambda text: gzip.compress(text.encode(), 9, mtime=0)
+    add('three.bin', code((GAME / 'three.global.js').read_text('utf-8')))
+    for p in sorted([*GAME.glob('models/*.bin'), *GAME.glob('sounds/*.bin')]):
+        add(p.relative_to(GAME).as_posix(), p.read_bytes())
+    add('gunzip.js', (GAME / 'gunzip.js').read_bytes())
+    css = re.sub(r'url\((fonts/[^)]+)\)', lambda m: f'url({add(m[1], (GAME / m[1]).read_bytes())})', (GAME / 'font.css').read_text('utf-8'))
+    done = {}
+    for page, html in pages.items():
+        scripts = [n for n in re.findall(r'<script src="([^"]+)"></script>\n', html) if n not in ('three.global.js', 'load.js')]
+        key = page.replace('.html', '.bin')
+        # The page itself holds only the styles of the loading sign; all the others come packed, together with the code.
+        styles = shrink(re.search(r'<style>(.*?)</style>', html, re.S)[1], 'css').strip()
+        first = ''.join(re.findall(r'^(?::root|\*|html,body|body|\[hidden\]|#app|#fade|\.i)\{.*|^#fade.*', re.search(r'<style>(.*?)</style>', html, re.S)[1], re.M))
+        look = f"document.head.append(Object.assign(document.createElement('style'), {{ textContent: {json.dumps(styles, ensure_ascii=False)} }}));\n"
+        add(key, code(look + shrink('\n'.join((GAME / n).read_text('utf-8') for n in scripts))))
+        html = re.sub(r'<script src="[^"]+"></script>\n|<script>window\.MELT_HOME[^<]*</script>\n|<link rel="stylesheet"[^>]*>\n', '', html)
+        done[page] = re.sub(r'<style>(.*?)</style>', lambda m: '<style>' + shrink(first, 'css').strip() + '</style>', html, flags=re.S), key
+    start = shrink((GAME / 'load.js').read_text('utf-8')); own = [k for _, k in done.values()]
+    version = hashlib.sha256(json.dumps(table).encode() + start.encode() + ''.join(h for h, _ in done.values()).encode()).hexdigest()[:12]
+    for page, (html, key) in done.items():
+        melt = {'version': version, 'home': page == 'home.html', 'code': ['three.bin', key], 'files': {k: v for k, v in table.items() if k not in own or k == key}}
+        done[page] = html, melt, f'<style>{css.strip()}</style>\n', start
+    return out, done, version
+
+
+def lay(target, out, pages, head, keep=None):
     if target.exists():
         shutil.rmtree(target)
-    target.mkdir(parents=True)
-    for p in files:
-        out = target / p.relative_to(GAME)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(p, out)
-    shutil.copyfile(SHELL / 'shell.js', target / 'shell.js')
-    for name, html in pages.items():
-        page = html.replace('<head>', '<head>\n<meta charset="utf-8">\n' + head + '<script src="shell.js"></script>', 1)
+    for name, data in out.items():
+        path = target / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(data)
+    shutil.copytree(GAME / 'voice', target / 'voice')
+    shell = shrink((SHELL / 'shell.js').read_text('utf-8'))
+    for name, (html, melt, css, start) in pages.items():
+        table = json.dumps({**melt, **({'keep': keep} if keep else {})}, separators=(',', ':'))
+        # The way in stands before the long list of styles, so that files start to come while the page is still being read.
+        page = re.sub(r'(</title>\n)', lambda m: m[1] + head + f'<script>{shell}</script>\n{css}<script>window.MELT={table};\n{start}</script>\n', html, count=1)
         (target / name).write_text(page, 'utf-8', newline='\n')
 
 
 def main():
     files, pages = game_files()
-    lay(ANDROID, files, pages, '')
-    lay(IOS, files, pages, '')
-    lay(WEB, files, pages, WEB_HEAD)
-    for p in [SHELL / 'web/manifest.webmanifest', *sorted((SHELL / 'icons').glob('icon-*.png'))]:
-        shutil.copyfile(p, WEB / p.name)
-    names = sorted(p.relative_to(WEB).as_posix() for p in WEB.rglob('*') if p.is_file())
-    digest = hashlib.sha256()
-    for n in names:
-        digest.update(n.encode() + (WEB / n).read_bytes())
-    version = digest.hexdigest()[:12]
-    sw = (SHELL / 'web/sw.js').read_text('utf-8').replace('__VERSION__', version)
+    out, pages, version = bundle(pages)
+    lay(ANDROID, out, pages, '')
+    lay(IOS, out, pages, '')
+    extra = [SHELL / 'web/manifest.webmanifest', *sorted((SHELL / 'icons').glob('icon-*.png'))]
     # The speech files are large and only some families want them: the game brings the one it needs when a grown-up turns voice on.
-    listed = ['./'] + [n for n in names if n != 'index.html' and not re.fullmatch(r'voice/.*\.(bin|wasm)', n)]
-    (WEB / 'sw.js').write_text(sw.replace('__FILES__', json.dumps(listed)), 'utf-8', newline='\n')
-    print(f'Built version {version}: web/, Android and iOS ({len(files)} game files)')
+    lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png', 'voice/worker.js'], 'pages': ['./', 'home.html']})
+    for p in [*extra, SHELL / 'web/sw.js']:
+        shutil.copyfile(p, WEB / p.name)
+    print(f'Built version {version}: web/, Android and iOS ({len(files)} game files in {len(out)}, {sum(map(len, out.values())) / 1e6:.1f} MB{"" if esbuild() else ", code not shrunk"})')
 
 
 main()
