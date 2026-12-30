@@ -10,8 +10,15 @@ coinGlow.renderOrder = 1; coinShade.renderOrder = 2; [coinMesh, coinGlow, coinSh
 function hideCoins() { coinAt.clear(); const r = rnd01(W.seed * 13), most = Math.round(W.r * 1.5); for (let t = 0; coinAt.size < most && t < 9000; t++) { const a = Math.floor(r() * TILES); if (D0[a] && K[a] === GRASS_ && inland(PX[a], PZ[a], .85) && clearOf(PX[a], PZ[a], .5)) coinAt.set(a, coinAt.size); } }
 function showCoin(a, pop) { const n = coinAt.get(a); if (S.coin.includes(n) || drops.some(d => d.n === n)) return; drops.push({ x: PX[a], z: PZ[a], y: G[a] + .4, v: pop ? 5.5 : 0, t: 1e9, n }); }
 function rain(n) { for (let i = 0; i < n; i++) for (let t = 0; t < 9; t++) { const a = Math.random() * 6.28, d = 1.6 + Math.random() * 5.5, x = hero.x + Math.sin(a) * d, z = hero.z + Math.cos(a) * d; if (!openNear(x, z)) continue; drops.push({ x, z, y: G[cellAt(x, z)] + 8 + Math.random() * 7, v: 0, t: 40, n: -1 }); break; } }
+// The magnet: coins in reach fly to Pip, and those close by break out of the snow. The nearer, the faster.
+let pulled = 0;
+function pullCoins(dt) {
+  const [far, deep] = MAGNET[S.magnet]; if (!S.magnet || finale && finale < 4.5) return;
+  if ((pulled -= dt) <= 0) { pulled = .2; for (const a of coinAt.keys()) if (D[a] && Math.hypot(PX[a] - hero.x, PZ[a] - hero.z) < deep) { const had = drops.length; showCoin(a, true); if (drops.length > had) { drops[had].y += D[a]; burst(PX[a], PZ[a], W.spark, 8, .5); } } }
+  for (const d of drops) { const dx = hero.x - d.x, dz = hero.z - d.z, r = Math.hypot(dx, dz); if (r > far || r < .3 || d.v < -2) continue; d.pull = Math.min(17, (d.pull || 2) + 22 * dt); const k = Math.min(r, d.pull * dt) / r; d.x += dx * k; d.z += dz * k; }
+}
 function moveCoins(dt) {
-  let hit = false; for (const d of drops) {
+  pullCoins(dt); let hit = false; for (const d of drops) {
     d.t -= dt; const c = cellAt(d.x, d.z), g = G[c] + D[c] + .4; d.v -= 16 * dt; d.y += d.v * dt; if (d.y < g) { d.y = g; d.v = d.v < -2 ? -d.v * .4 : 0; }
     if (Math.hypot(d.x - hero.x, d.z - hero.z) < 1.35 && d.y < hero.y + 2.4 && d.t < 1e9 - .35) { d.t = 0; hit = true; earn(1); if (d.n >= 0) S.coin.push(d.n); bit(C.gold, .2, new Vector3(d.x, d.y, d.z), spray(), toPack, .6); }
   }

@@ -21,6 +21,7 @@ function figure(id) {
   else if (kind === 'tool') { g.add(...makeTool(+a, +b)); g.rotation.y = -.45; }
   else if (kind === 'pack') { g.add(...makePack(+a, +(b || 0))); g.rotation.y = 3.6; }
   else if (kind === 'boot') { g.add(at3(model(id), -.2, .3, 0), at3(model(id), .2, .3, .12)); g.rotation.y = -.6; }
+  else if (kind === 'magnet') { const m = model(id); m.rotation.set(1.3, 0, 0); g.add(m); g.rotation.set(0, -.35, .5); }
   else if (kind === 'isle') { const o = ISLES[+a], s = o.make.stand(1), h = build(o.looks[o.build]), t = model('pet.' + o.pets[a % 3 * 2]); s.position.set(-1.7, 0, .2); h.scale.setScalar(.8); h.position.set(.2, 0, -.9); t.position.set(1, 0, 1.3); g.add(s, h, t); g.rotation.y = -.2; }
   else if (kind === 'voyage') { g.add(model('boat'), ...PARTS.slice(0, +a).map(q => model('boat.' + q[0]))); g.rotation.y = .75; }
   else if (id === 'elder') { const f = makeFox(); f.extra.add(model('elder.vest')); f.top.add(model('elder.specs'), model('elder.cap')); g.add(f); g.rotation.y = -.35; }
@@ -72,13 +73,13 @@ function hud() {
   const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('wish').style.visibility = $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
-  set('home', stuffed && !S.won && $('veil').hidden, v => { $('homeBtn').hidden = !v; if (v && ALOUD.includes(skillOf(S.isle, loadPart()))) VOICE.warm(); });
+  set('ear', stuffed, v => { if (v && ALOUD.includes(skillOf(S.isle, loadPart()))) VOICE.warm(); });
   const q = S.quest; set('wish', q ? q.k + q.n + (q.over || '') + S.asked : '', () => { $('wish').hidden = !q; if (!q) return; $('wish').innerHTML = show(WISHSIGN[q.k](), '') + (q.over ? icon('ok') : Array.from({ length: q.of }, (_, i) => `<u class="${i < q.n ? 'on' : ''}"></u>`).join('')) + icon('coin', 's'); $('wish').classList.toggle('done', !!q.over); $('wish').setAttribute('aria-label', `${T.wish[q.k]}: ${q.n} / ${q.of}`); });
 }
 const WISHSIGN = { meadow: () => 'flag', chest: () => 'chest', pet: () => 'heart', pile: () => 'heap.' + W.w, guest: () => 'guest.' + W.w, job: () => 'fire' };
 function labels() {
   const t = TEXT[S.lang]; const f = FAMILY[S.lang], s = NAMES[S.lang]; T = { ...t, ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = S.lang; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
-  for (const [id, i, name, cap] of [['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['homeBtn', 'fire', T.toCamp, T.cap.fire], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
+  for (const [id, i, name, cap] of [['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
   $('miniMap').setAttribute('aria-label', T.map); drawMini.open = undefined;
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }
@@ -91,8 +92,8 @@ function close() { VOICE.close(); gate = pad = sure = editing = null; job = null
 // The hand that shows the first steps: drag, go to the fire, open the shop, buy.
 let guiding = '';
 function guide() {
-  const veil = !$('veil').hidden, buy = veil && S.tut === 3 && document.querySelector('[data-act=buy][data-k=tool]'), mode = buy ? 'buy' : veil ? '' : sail3.on ? sail3.moved < 3 && sail3.t > .8 ? 'drag' : '' : S.tut === 0 ? 'drag' : S.tut === 2 ? 'home' : S.tut === 3 ? 'shop' : '', g = $('guide');
-  const target = buy || { home: $('homeBtn'), shop: $('shopBtn') }[mode];
+  const veil = !$('veil').hidden, buy = veil && S.tut === 3 && document.querySelector('[data-act=buy][data-k=tool]'), mode = buy ? 'buy' : veil ? '' : sail3.on ? sail3.moved < 3 && sail3.t > .8 ? 'drag' : '' : S.tut === 0 ? 'drag' : S.tut === 2 && idle > 1.5 ? 'drag' : S.tut === 3 ? 'shop' : '', g = $('guide');
+  const target = buy || (mode === 'shop' ? $('shopBtn') : null);
   if (mode !== guiding) { guiding = mode; g.hidden = !mode; g.className = mode === 'drag' ? 'drag' : 'tap'; g.style.left = g.style.top = ''; g.innerHTML = icon('hand'); }
   if (target) { const r = target.getBoundingClientRect(), o = $('app').getBoundingClientRect(), up = mode !== 'buy'; g.style.left = r.left - o.left + r.width / 2 - 24 + 'px'; g.style.top = r.top - o.top + (up ? -78 : r.height * .45) + 'px'; if (up) g.firstChild.style.transform = 'rotate(180deg)'; }
 }
@@ -104,8 +105,8 @@ const button = (kind, k, cost, name, face = '') => { const ok = S.coins >= cost;
 const pips = (lv, top) => `<div class="pips" role="img" aria-label="${lv} / ${top}">${Array.from({ length: top }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>`;
 const mateRow = (k, kind, list, look) => { const lv = S.mates[k][kind], cost = list[lv]; return `<div class="up">${pips(lv, list.length)}${cost === undefined ? `<div class="price have on">${pic(look(lv), 'mini')}${icon('ok')}</div>` : button(kind === 'tool' ? 'mateTool' : 'matePack', k, cost, `${T.mates[k]}, ${T.tabs[kind]}`, pic(look(lv + 1), 'mini'))}</div>`; };
 const SHELVES = {
-  gear: () => `<div class="cards three">${['tool', 'pack', 'boots'].map(k => {
-    const lv = S[k], cost = price(k), id = n => k === 'tool' ? `tool.${W.w}.${n}` : k === 'pack' ? n ? `pack.${W.w}.${n}` : 'pack.0' : n ? `boot.${n - 1}` : '', top = PRICE[k].length, next = cost === undefined ? lv : lv + 1;
+  gear: () => `<div class="cards three">${['tool', 'pack', 'boots', 'magnet'].map(k => {
+    const lv = S[k], cost = price(k), id = n => k === 'tool' ? `tool.${W.w}.${n}` : k === 'pack' ? n ? `pack.${W.w}.${n}` : 'pack.0'  : n ? `${k === 'boots' ? 'boot' : k}.${n - 1}` : '', top = PRICE[k].length, next = cost === undefined ? lv : lv + 1;
     return cardOf('gear', 0, [`${pic(id(next))}${cost !== undefined && id(lv) ? pic(id(lv), 'from') : ''}`, `${pips(lv, top)}${cost === undefined ? `<div class="best">${icon('cup')}</div>` : button('buy', k, cost, T[k][lv + 1])}`], T[k][next], T.does[k]); }).join('')}
     ${Object.keys(SITES).map(k => { const name = W.looks[k], found = S.found.includes(k), has = S[k]; return cardOf('gear', has, [pic(name, found ? '' : 'dark'), has ? `<div class="best">${icon('star')}</div>` : found ? button('buy', k, price(k), T.tabs[k]) : `<div class="best" role="img" aria-label="${T.hidden}">${icon(LOADSIGN[W.w])}</div>`], found ? T.tabs[k] : '?', T.does[k]); }).join('')}</div>`,
   mates: () => `<div class="cards">${Object.entries(MATES).map(([k, cost]) => S.mates[k] ? cardOf('mates', 1, [pic('mate.' + k), mateRow(k, 'tool', MATE_TOOL, n => `tool.${W.w}.${n ? n + 1 : 0}`) + mateRow(k, 'pack', MATE_PACK, n => `pack.${W.w}.${n + 1}`)], T.mates[k]) : cardOf('mates', 0, [pic('mate.' + k), button('buyMate', k, cost, T.mates[k])], T.mates[k], T.does.mate)).join('')}</div>`,
@@ -123,7 +124,7 @@ const pay = cost => { S.coins -= cost; SOUND.play('buy'); buzz(20); };
 function buy(k) {
   if (!canBuy(k)) return; pay(price(k)); S[k]++; if (k in SITES) meet(k + S.isle); if (S.tut === 3) S.tut = 9; close();
   if (k in SITES) { const [x, z] = SITES[k]; dressBuild(k); builds[k].pop = 1.4; view = { x, z, t: 2.4 }; burst(x, z, [C.sun, C.red, C.white, C.blue], 34, 2.5); }
-  else { dressPip(); fox.spin = .7; burst(hero.x, hero.z, [C.sun, C.white, C.red], 24, 1.4); if (k === 'pack') wasFull = false; toast(k === 'boots' ? `boot.${S.boots - 1}` : `${k}.${W.w}.${S[k]}`, 0, T[k][S[k]]); }
+  else { dressPip(); fox.spin = .7; burst(hero.x, hero.z, [C.sun, C.white, C.red], 24, 1.4); if (k === 'pack') wasFull = false; toast(k === 'boots' ? `boot.${S.boots - 1}` : k === 'magnet' ? `magnet.${S.magnet - 1}` : `${k}.${W.w}.${S[k]}`, 0, T[k][S[k]]); }
   hud(); save();
 }
 function buyMate(k) { pay(MATES[k]); S.mates[k] = { tool: 0, pack: 0 }; const keep = mates.map(m => [m.k, m]); callMates(); keep.forEach(([q, m]) => { const n = mates.find(v => v.k === q); if (n) Object.assign(n, { x: m.x, z: m.z, fill: m.fill, sum: m.sum, loads: m.loads }); }); const m = mates.find(v => v.k === k); m.x = hero.x + 1.4; m.z = hero.z + .4; m.hop = 1; close(); toast('mate.' + k, 0, T.mates[k], 3000); SOUND.voice(k); burst(m.x, m.z, [C.sun, C.white, C.pink], 30, 1.2); hud(); save(); }

@@ -166,6 +166,16 @@ def wardrobe():
             for x in (-1, 1):
                 o.rod(RED, (x * .16, -.15, -.06), (.05, .2, .05), n=12).cone('#ff9a2e', (x * .16, -.3, -.06), (.045, .12, .045), (math.pi, 0, 0), n=10, glow=.8)
 
+    # The magnet Pip holds in the other paw. It opens forward.
+    for i, (c, d, r) in enumerate([(RED, '#dfe8f0', .15), (BLUE, '#dfe8f0', .19), ('#8a4fd8', GOLD, .23)]):
+        o = Figure(f'magnet.{i}', .03, ground=False, reach=.2)
+        arc = [(math.cos(a) * r, 0, -math.sin(a) * r) for a in [k * math.pi / 8 for k in range(9)]]
+        o.tube(c, [(r, 0, r * .75)] + arc + [(-r, 0, r * .75)], .055 + i * .012, 12, gloss=.8)
+        for x in (-r, r):
+            o.rod(d, (x, 0, r * .95), (.058 + i * .012, r * .55, .058 + i * .012), (1.5708, 0, 0), n=14, bevel=.01, tex=METAL)
+        if i == 2:
+            o.ball(SUN, (0, .06, -r), .06, gloss=1, glow=.5)
+
 
 def friends():
     f = lambda n, c=.036: Figure('pet.' + n, c, reach=.3)
