@@ -12,7 +12,7 @@ TEXT.fr = {
   half: 'La moitié de la neige a disparu ! Regarde la mer.',
   win: 'L’été est revenu !', stay: 'Se promener', sure: 'Touche encore pour effacer',
   noGl: 'Cette page a besoin de la 3D, et elle est désactivée.',
-  grown: 'Pour les adultes', names: ['Île d’hiver', 'Île d’automne', 'Île de sable', 'Île de la Lune'], here: 'Tu es ici', go2: 'Y aller', map: 'Carte', album: 'Album', toCamp: 'Au feu', soundOn: 'Son activé', soundOff: 'Son coupé',
+  grown: 'Pour les adultes', names: ['Île d’hiver', 'Île d’automne', 'Île de sable', 'Île de la Lune'], here: 'Tu es ici', go2: 'Y aller', map: 'Carte', album: 'Album', soundOn: 'Son activé', soundOff: 'Son coupé',
   meadow: (n, c) => `${n} : tout est propre ! +${c}`, meadows: (a, b) => `Prairies nettoyées : ${a} sur ${b}`, wish: { meadow: 'Nettoie une prairie', chest: 'Ouvre des coffres', pet: 'Libère un ami', pile: 'Saute dans les gros tas', guest: 'Attrape le fuyard', job: 'Vide ton sac au feu' }, wishDone: n => `Vœu exaucé ! +${n}`,
   starClear: 'Nettoyer toute l’île', starFind: 'Trouver tous les amis et les coffres', starFix: 'Réparer les trois bâtiments',
   pets: { bunny: 'Lapin', penguin: 'Pingouin', chick: 'Poussin', bear: 'Ourson', pig: 'Cochonnet', hedgehog: 'Hérisson', owl: 'Hibou', squirrel: 'Écureuil', turtle: 'Tortue', frog: 'Grenouille', camel: 'Chameau', parrot: 'Perroquet', crab: 'Crabe', elephant: 'Éléphanteau', monkey: 'Singe', zig: 'Zig', zag: 'Zag', bop: 'Bop', robot: 'Robot', starcat: 'Chat étoilé' }, guests: ['Bonhomme de neige', 'Citrouille', 'Cactus', 'Petite étoile'],
