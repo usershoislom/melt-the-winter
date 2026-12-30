@@ -20,6 +20,11 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - Sound and vibration start after the first touch. Portrait and landscape both work; safe areas are handled in CSS.
 - Wrapper projects should copy these files, not edit them here.
 
+- What is free and what is sold: `offer.js`. `OFFER` holds the price, the currency, what one payment opens (`isle`, `world` or `all`) and which islands are free. `live: false` means no payment service is connected: nothing is charged, the window says so, and an island opens for free. To sell, set `live: true` and give `pay` a function that takes the numbers of the islands and returns a promise. The offer appears only when an island is clear and the next one is shut, and in the settings of the grown-ups once the first island is clear; the world map never shows a price. Bought islands are in `melt-family` (`owned`), for all children of the device. Islands that were open before 2.0 stay open.
+- The first island is small (`r: 23`, four parts) and its shop costs less (`CHEAP`, `deal()` in `isles.js`).
+- Every island has its own ground (`ground` in `isles.js`), far from the colour of the snow, leaves, sand or dust on it and from the islands next to it. `lay: 3` in a save marks the smaller first island (`smaller()` in `game.js`).
+- Shut islands lie under the weather of their world, on the sea (`weather` in `sea.js`) and on the map (`storm`); a little of their ground shows through.
+
 ## What the app wrappers rely on (keep when changing the game)
 
 - localStorage keys starting with `melt-`
@@ -51,6 +56,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 
 ## Figures and sounds
 
+- Characters are toys of rounded blocks: `art/blocks.py` has the six heroes, the 24 animals, the helpers, the guests and the grown-up fox; `art/heroes.py` has the clothes. The design is our own: no names, logos or models of other games.
 - Figures are made by scripts in Blender: `art/`. `pip install bpy numpy scipy scikit-image meshoptimizer`, then `python art/build.py` makes all, and `python art/build.py palm tree` only those. `art/pack.py` then leaves out triangles nobody can see the lack of (`ERROR`) and writes `game/models/*.bin` and the list `game/models.js`. `art/preview.html` shows them.
 - Sounds are soft short ones, some made in `art/voices.py` (all animal voices too), some recordings from open collections (CC0), listed in `SOUNDS.md`. Nothing sounds all the time, by the wish of the owner. `art/sounds.py` cuts them into `sounds/*.bin` (`first` the ones the game starts with, `more` the others to choose from, `voices`, `home`) and the list `sounds.js`. A grown-up can hear and choose each one in the game: settings, For grown-ups, Sounds.
 - Far away figures are drawn with fewer triangles (`coarse` in art.js); on a slow phone the game lowers sharpness, shadows and detail by itself.

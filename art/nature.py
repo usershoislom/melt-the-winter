@@ -2,7 +2,7 @@
 import math
 import random
 from shapes import *
-from heroes import INK, RED, SUN, WHITE, GOLD, LEAFG, WOODC, WOODD, CREAM
+from blocks import INK, RED, SUN, WHITE, GOLD, LEAFG, WOODC, WOODD, CREAM
 from things import AUTUMN, LEAF_OUTLINE, scaled
 
 G1, G2, G3 = '#c2c2c2', '#b0b0b0', '#d2d2d2'   # takes the colour of the copy

@@ -121,9 +121,9 @@ function makeFox(kind) {
   const g = new THREE.Group(), body = new THREE.Group(), skin = [], put = (name, to) => { const m = model(name); to.add(m); skin.push([name.slice(4), m]); return m; }, at = (name, x, y, z, to = body) => { const o = new THREE.Group(); o.position.set(x, y, z); put(name, o); to.add(o); return o; };
   g.add(body); g.body = body; put('fox.body', body);
   g.head = at('fox.head', 0, 1.2, 0); g.lid = put('fox.lid', g.head); g.lid.visible = false; g.lid.castShadow = false;
-  g.legs = [at('fox.legL', -.16, .3, 0), at('fox.legR', .16, .3, 0)]; g.arms = [at('fox.armL', -.25, .86, .03), at('fox.armR', .25, .86, .03)]; g.tail = at('fox.tail', 0, .42, -.22);
-  g.arms[0].rotation.set(-.15, 0, -.45); g.arms[1].rotation.set(-1.25, 0, .35);
-  g.hand = new THREE.Group(); g.hand.position.set(.36, .8, .34); body.add(g.hand);
+  g.legs = [at('fox.legL', -.155, .3, 0), at('fox.legR', .155, .3, 0)]; g.arms = [at('fox.armL', -.38, .84, 0), at('fox.armR', .38, .84, 0)]; g.tail = at('fox.tail', 0, .42, -.22);
+  g.arms[0].rotation.set(-.15, 0, -.12); g.arms[1].rotation.set(-1.25, 0, .04);
+  g.hand = new THREE.Group(); g.hand.position.set(.39, .78, .34); body.add(g.hand);
   g.pack = new THREE.Group(); g.pack.position.set(0, .72, -.34); body.add(g.pack);
   // Things on the head turn with it: clothes are modelled in place on the whole figure.
   g.extra = new THREE.Group(); body.add(g.extra); g.top = new THREE.Group(); g.top.position.y = -1.2; g.head.add(g.top);

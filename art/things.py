@@ -1,7 +1,7 @@
 """What Pip carries: the tools and packs of the four islands, chests, stones and coins."""
 import math
 from shapes import *
-from heroes import INK, RED, SUN, BLUE, GOLD, WHITE, LEAFG, WOODC, WOODD, CREAM
+from blocks import INK, RED, SUN, BLUE, GOLD, WHITE, LEAFG, WOODC, WOODD, CREAM
 
 STEEL, STEELD, PURPLE = '#c3ccd6', '#7f8c99', '#b79cff'
 AUTUMN = ['#e8641b', '#f7a11f', '#d63a1e', '#ffc93c', '#b8481a', '#f08326']

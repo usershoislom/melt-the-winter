@@ -216,7 +216,7 @@ function draw(dt) {
   ty = Math.max(0, ty); aim.lerp(v1.set(tx, ty + 1, tz - .6 * S.zoom), eyeSet ? Math.min(1, dt * 5) : 1);
   v2.set(tx + Math.sin(ang) * Math.cos(pitch) * dist, ty + 1 + Math.sin(pitch) * dist, tz + Math.cos(ang) * Math.cos(pitch) * dist);
   eye.lerp(v2, eyeSet ? Math.min(1, dt * 5) : 1); eyeSet = true; camera.position.copy(eye); camera.lookAt(aim);
-  ending.visible = finale > 0 && finale < 10; if (ending.visible) { const t = smooth(finale / 4), bow = W.w === 1; ending.position.set(hero.x - Math.sin(ang) * 46, bow ? mix(-19, -4, t) : mix(-16, 13, t), hero.z - Math.cos(ang) * 46); ending.rotation[W.w ? 'y' : 'z'] = bow || W.w === 2 ? ang : clock * .2; }
+  ending.visible = finale > 0 && finale < 10; if (ending.visible) { const t = smooth(finale / 4), face = W.w === 1 || W.w === 2; ending.position.set(hero.x - Math.sin(ang) * 46, mix(-16, [13, 3, -2, 13][W.w], t), hero.z - Math.cos(ang) * 46); ending.rotation[W.w ? 'y' : 'z'] = face ? ang : clock * .2; if (ending.kites) flyKites(ending, clock); }
   sun.position.set(hero.x - 13, 24, hero.z + 10); sun.target.position.set(hero.x, 0, hero.z);
   fitScreen(wide, H); drawMini(); detail(); fillPics($('veil').hidden ? 1 : 4); renderer.render(scene, camera);
 }
@@ -276,15 +276,20 @@ function save() { store.set(kid().key, state()); }
 // Brings a save from an earlier version to the present one. The first game had four big islands: each became the first of three.
 // What was learned, found and bought stays; an unfinished island starts again; coins are worth five times more now.
 function upgrade(s, age = 7) {
-  if (s?.v === 2) { if (!s.lay) { s.lay = 2; for (const o of [s, ...s.saves]) if (o?.snow || o && !o.won) o.redo = 1; } return s; } if (s?.v !== 1) return {}; s = { ...s };
+  if (s?.v === 2) { if (!s.lay) { s.lay = 2; for (const o of [s, ...s.saves]) if (o?.snow || o && !o.won) o.redo = 1; } if (s.lay < 3) { s.lay = 3; smaller(s.isle ? s.saves[0] : s); } return s; } if (s?.v !== 1) return {}; s = { ...s };
   if (s.work === undefined && s.jobs !== undefined && !s.saves) { s.work = s.jobs; s.open = s.won; }
   if (!s.closet) { s.closet = ['scarf', 'hat', 'cape', 'pumpkin', 'helmet'].slice(0, s.look || 0); s.wear = {}; s.closet.forEach(k => { s.wear[WEAR[k][0]] = k; }); s.tut = s.jobs ? 9 : 0; }
-  const n = { v: 2, lay: 2 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk']) if (s[k] !== undefined) n[k] = s[k];
+  const n = { v: 2, lay: 3 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk']) if (s[k] !== undefined) n[k] = s[k];
   for (const k in n.sk || {}) if (!MAKE[k]) delete n.sk[k]; if (n.tut > 2) n.tut = 9; n.coins = Math.ceil((s.coins || 0) / 5); n.isle = (s.isle || 0) * 3; n.open = n.boat = Math.max(0, ...[s.open || 0, s.isle || 0]) * 3; n.saves = []; n.sets = [];
   const done = i => ({ ...freshIsle(), won: 1, got: ISLES[i * 3].loot.map((_, k) => k), found: Object.keys(ISLES[i * 3].sites), [ISLES[i * 3].build]: 1, pc: 100 });
   [0, 1, 2, 3].forEach(i => { const o = i === (s.isle || 0) ? s : s.saves?.[i]; if (!o) return; n.sets[i] = [Math.min(4, o.tool || 0), Math.min(4, o.pack || 0)]; if (o.won) { if (i === (s.isle || 0)) Object.assign(n, done(i)); else n.saves[i * 3] = done(i); } });
   [n.tool, n.pack] = n.sets[s.isle || 0] || [0, 0]; n.met = (n.met || []).filter(k => /^g\d$/.test(k) || isPet(k));
   const goals = (s.goals || []).filter(k => MAKE[k]); if (goals.length && goals.join() !== (OLD_GOALS[age] || OLD_GOALS[7])) n.plan = ISLES.map(w => w.spots.map((_, k) => goals[k % goals.length])); return n;
+}
+// Since 2.0 the first island is smaller: things lie in other places, and there are four parts. As many parts stay clear as there were.
+function smaller(o) {
+  if (!o) return; const w = ISLES[0]; if (o.won) { o.got = w.loot.map((_, k) => k); o.clean = w.spots.map((_, k) => k); }
+  else { o.clean = w.spots.map((_, k) => k).slice(0, Math.min((o.clean || []).length, w.spots.length - 1)); o.got = []; o.snow = ''; o.redo = 1; } o.coin = []; o.x = o.z = null; o.decor ||= {};
 }
 const OLD_GOALS = { 4: 'add10,pattern,shadow', 5: 'add10,pattern,shadow', 6: 'add10,compare,pattern,odd', 7: 'add20,sub20,row,pattern', 8: 'add100,sub20,groups,scales', 9: 'add100,sub100,times,divide,scales', 10: 'add100,sub100,times,divide,scales' };
 const hello = () => { if (S.tut === 9) toast(S.won ? 'sun' : LOADSIGN[W.w], 0, S.won ? T.win : T.start, 2400); };

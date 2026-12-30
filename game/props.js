@@ -64,7 +64,16 @@ function dress(fox, wear, boots) {
 // The last picture of every island, far behind Pip.
 const skyward = m => { m.material = SKYPAINT; m.castShadow = m.receiveShadow = false; return m; };
 const makeSunrise = () => skyward(solid([part(ball, '#ffd34a', [0, 0, 0], 5), ...Array.from({ length: 12 }, (_, i) => part(cone(6), '#ffb52e', [Math.sin(i * .5236) * 6.4, Math.cos(i * .5236) * 6.4, 0], [.9, 2, .9], [0, 0, -i * .5236]))]));
-const makeRainbow = () => skyward(solid(['#f4503f', '#ff9a2e', '#ffd34a', '#58b04a', '#3a9be0', '#7a5bd0'].map((c, i) => part(new THREE.TorusGeometry(17 - i * 1.1, .56, 8, 64, Math.PI), c))));
 const makeEarth = () => { const q = rnd01(9); return skyward(solid([part(new THREE.SphereGeometry(1, 48, 32), '#3a9be8', [0, 0, 0], 8), ...Array.from({ length: 16 }, (_, i) => { const a = q() * 6.28, b = q() * 2 - 1, r = Math.sqrt(1 - b * b), s = 1.6 + q() * 1.8; return part(ball, i % 4 ? '#5cbf4a' : '#ffffff', [Math.cos(a) * r * 7.4, b * 7.4, Math.sin(a) * r * 7.4], [s, s * .7, s]); })])); };
 const NOFOG = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, fog: false }));
-const makeBalloons = () => { const g = new THREE.Group(); [[-9, 2, 0], [0, 6, -4], [9, 0, 2]].forEach(p => { const b = build('balloon').fly; b.position.set(...p); g.add(b); }); g.scale.setScalar(2.1); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.material = NOFOG; } }); return g; };
+// Kites over the autumn islands: each one sways on its own (see draw in game.js).
+const makeKites = () => {
+  const g = new THREE.Group(); g.kites = [['#f4503f', '#ffd34a', -11, 3, 0, 1.25], ['#3a9be0', '#ffffff', -4.5, 8, -3, 1.05], ['#ffc531', '#f4503f', 1, 1, 2, 1.5], ['#58b04a', '#ffe27a', 7, 8.5, -4, 1.1], ['#b06ae0', '#ffd0f0', 12, 3, 0, 1.3]].map(([a, b, x, y, z, k]) => {
+    const wing = (c, sx, top, d) => { const s = new THREE.Shape(); s.moveTo(0, top ? 2.1 : -2.9); s.lineTo(sx * 1.75, 0); s.lineTo(0, 0); s.closePath(); return part(new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }), c, [0, 0, d]); };
+    const m = new THREE.Group(), body = skyward(solid([wing(a, -1, 1, 0), wing(b, 1, 1, 0), wing(b, -1, 0, 0), wing(a, 1, 0, 0), part(new THREE.BoxGeometry(.14, 5, .16), '#8a5a32', [0, -.4, .02]), part(new THREE.BoxGeometry(3.5, .14, .16), '#8a5a32', [0, 0, .02])]));
+    m.tail = Array.from({ length: 5 }, (_, i) => { const t = skyward(solid([part(new THREE.BoxGeometry(.75, .34, .1), i % 2 ? a : b, [-.32, 0, 0], 1, [0, 0, .35]), part(new THREE.BoxGeometry(.75, .34, .1), i % 2 ? a : b, [.32, 0, 0], 1, [0, 0, -.35])])); m.add(t); return t; });
+    m.add(body); m.position.set(x, y, z); m.home = [x, y]; m.scale.setScalar(k); g.add(m); return m;
+  }); return g;
+};
+function flyKites(g, t) { g.kites.forEach((m, n) => { const a = t * (1.1 + n * .13) + n * 2; m.position.x = m.home[0] + Math.sin(a * .8) * 1.1; m.position.y = m.home[1] + Math.sin(a) * .9; m.rotation.z = Math.sin(a * .8 + .6) * .32; m.tail.forEach((b, i) => { b.position.set(Math.sin(t * 3.4 - i * .9 + n) * (.18 + i * .17), -3.3 - i * .85, 0); b.rotation.z = Math.cos(t * 3.4 - i * .9 + n) * .35; }); }); }
+const makeBalloons = () => { const g = new THREE.Group(); [[-6, 1.5, 0], [.5, 4, -4], [6, .5, 2]].forEach(p => { const b = build('balloon').fly; b.position.set(...p); g.add(b); }); g.scale.setScalar(2.1); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.material = NOFOG; } }); return g; };

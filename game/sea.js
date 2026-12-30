@@ -5,7 +5,7 @@ const MINI = .25, PLOTS = ISLES.map((w, i) => { const row = Math.floor(i / 3), c
 // Pip's own island with the house and the garden lies between the first four. It is a page of its own (home.html), open from the start.
 const HOME = ISLES.length, HOMEISLE = { wide: 22, shore: a => 19.6 + 1.5 * Math.sin(a * 2 + .6) + Math.sin(a * 3 + 2) }, isleAt = i => ISLES[i] || HOMEISLE; PLOTS.push([-16.5, -36.3]);
 const SEAX = 56, SEAZ = 70, SEACOLOR = [['#5fb6dc', '#ffffff'], ['#3fa3cf', '#ffe2b8'], ['#1fb9c4', '#fff3cf'], ['#5a52c4', '#d9ccff']].map(c => c.map(v => new Color(v)));
-const canLand = i => i === HOME || i <= S.open || i === S.isle, stateOf = i => i === S.isle ? S : S.saves[i];
+const canLand = i => i === HOME || i === S.isle || i <= S.open && owned(i), stateOf = i => i === S.isle ? S : S.saves[i];
 // Percent of an island, for the maps.
 const isleDone = i => { const s = stateOf(i); return !s ? 0 : s.won ? 100 : i === S.isle ? Math.floor((1 - left()) * 100) : Math.min(99, s.pc || 0); };
 // How far a point of the sea is from the shore of an island; below zero is land.
@@ -17,16 +17,20 @@ function groundAt(i, x, z, out) {
   const w = ISLES[i], c = GROUND[i] ||= { grass: new Color(w.grass[0]), grass2: new Color(w.grass[2]), sand: new Color(w.seaside), cover: new Color(w.high || '#e07a2a'), low: new Color(w.low || '#a8522a'), pond: new Color(w.w === 3 ? '#7c6cf0' : '#2ea9cf') };
   const k = Math.hypot(x, z) / w.shore(Math.atan2(z, x)); if (k > 1.05) return 0; if (k > .91) { out.copy(c.sand); return 1; }
   const s = stateOf(i); let covered = !s?.won; if (covered && i === S.isle) covered = D[cellAt(x, z)] > 0; else if (covered && s) { let best = 1e9, n = 0; w.spots.forEach((p, q) => { const d = (x - p[0]) ** 2 + (z - p[1]) ** 2; if (d < best) { best = d; n = q; } }); covered = !s.clean.includes(n); }
-  if (covered) { out.copy(c.cover).lerp(c.low, .16 + .16 * Math.sin(x * .55 + z * .3) * Math.cos(z * .5)); return 3; }
+  if (covered) { out.copy(c.cover).lerp(c.low, .16 + .16 * Math.sin(x * .55 + z * .3) * Math.cos(z * .5)).lerp(c.grass, .3); return 3; }
   if (w.pond && Math.hypot(x - w.pond[0], z - w.pond[1]) < w.pond[2]) out.copy(c.pond); else out.copy(c.grass).lerp(c.grass2, .5 + .5 * Math.sin(x * .3) * Math.cos(z * .27)); return 2;
 }
+
+// What hides an island that is not clear yet: snowfall, leaves in the wind, blowing sand, star dust. The colour of its ground shows through.
+const VEIL = [['#ffffff', '#cfe4f5'], ['#f6b36a', '#d9682a'], ['#ffe9b8', '#e6b566'], ['#dccfff', '#8f7ad8']], hiding = i => i === HOME ? 0 : !canLand(i) ? 1 : stateOf(i)?.won ? 0 : .3 + .4 * (1 - isleDone(i) / 100);
+const veilTint = (i, k = .3) => new Color(VEIL[ISLES[i].w][0]).lerp(new Color(ISLES[i].ground), k);
 
 const ocean = new THREE.Scene(), seaEye = new Vector3(), seaAim = new Vector3(), tint = new Color();
 const sail3 = { on: false, x: 0, z: 0, a: 0, v: 0, t: 0, goal: -1, from: 0, left: false, land: -1, landT: 0, moved: 0, knock: 0 };
 // Islands are far away: simpler figures are enough.
 const thinner = props => props.traverse(o => { if (o.isMesh && o.geometry.keep && o.geometry.index.count > 2400) o.geometry = coarse(o.geometry); });
 MODELS.onpack(() => minis.forEach(m => thinner(m.props)));
-let raft, minis = [], ripples, fishes = [], ducks = [], waterMat, seaArrow, seaWorld = null;
+let weather = [], fall, raft, minis = [], ripples, fishes = [], ducks = [], waterMat, seaArrow, seaWorld = null;
 ocean.background = new Color(); { const s = new THREE.DirectionalLight('#fff1dc', 2.5); s.position.set(-9, 20, 12); ocean.add(new THREE.HemisphereLight('#eaf6ff', '#9fc4d6', 1.6), s); }
 // One island as a small model: its outline, covered parts higher than clear ones, a few trees, the building, a flag when it is done.
 function makeMini(i) {
@@ -43,8 +47,8 @@ function makeMini(i) {
   if (open && s) { const k = w.build, [x, z, r] = w.sites[k]; if (s.found?.includes(k)) { const b = put(w.make[k](), x, z, .95); b.rotation.y = r; if (!s[k]) b.traverse(o => { if (o.isMesh && o.material === MAT) o.material = GREY; }); if (b.beam) b.beam.visible = false; } put(camp(w.w), CAMP.x, CAMP.z, .55); }
   if (s?.won) { g.flag = put(makeFlag(), 0, -4, 1.5); }
   thinner(props);
-  // An island that cannot be reached yet hides in a cloud.
-  if (!open) { const white = new THREE.MeshLambertMaterial({ color: w.w === 3 ? '#cfc6f5' : '#ffffff', emissive: '#8f9aa3', emissiveIntensity: .55 }), cloud = g.cloud = new THREE.Group(); for (let n = 0; n < 34; n++) { const a = n * 2.4, k = Math.sqrt(n / 34), d = k * w.shore(Math.atan2(Math.sin(a), Math.cos(a))) * MINI * .92, m = new THREE.Mesh(ball, white), s = (1.25 + q() * .9) * (1.25 - k * .4); m.position.set(Math.cos(a) * d, 1.7 + (1 - k) * 1.1 + q() * .5, Math.sin(a) * d); m.scale.set(s * 1.15, s * .72, s); m.at = m.position.y; cloud.add(m); } g.add(cloud); }
+  // An island that cannot be reached yet hides in a cloud of its own weather.
+  if (!open) { const white = new THREE.MeshLambertMaterial({ color: veilTint(i, .34), emissive: veilTint(i, .34), emissiveIntensity: .32 }), cloud = g.cloud = new THREE.Group(); for (let n = 0; n < 34; n++) { const a = n * 2.4, k = Math.sqrt(n / 34), d = k * w.shore(Math.atan2(Math.sin(a), Math.cos(a))) * MINI * .92, m = new THREE.Mesh(ball, white), s = (1.25 + q() * .9) * (1.25 - k * .4); m.position.set(Math.cos(a) * d, 1.7 + (1 - k) * 1.1 + q() * .5, Math.sin(a) * d); m.scale.set(s * 1.15, s * .72, s); m.at = m.position.y; cloud.add(m); } g.add(cloud); }
   g.add(props); g.position.set(PLOTS[i][0], 0, PLOTS[i][1]); return g;
 }
 function openSea(goal = -1, from = S.isle) {
@@ -63,6 +67,9 @@ function openSea(goal = -1, from = S.isle) {
   ducks = Array.from({ length: 9 }, () => { const m = model('find.duck'), [x, z] = room(); m.scale.setScalar(1.1); m.position.set(x, 0, z); m.home = [x, z]; m.hop = 0; m.vx = m.vz = 0; seaWorld.add(m); return m; });
   fishes = Array.from({ length: 3 }, (_, n) => { const m = model('find.fish'); m.visible = false; m.wait = 2 + n * 3; m.t = 1; seaWorld.add(m); return m; });
   for (let n = 0; n < 16; n++) { const x = (q() - .5) * SEAX * 1.9, z = -64 + q() * 30, s = .5 + q() * 1.1; if (PLOTS.some((_, k) => offShore(k, x, z) < 2.5)) continue; const m = solid([part(new THREE.CylinderGeometry(1, .9, .4, 6), '#f3faff', [0, 0, 0], [s, 1, s * .8])]); m.position.set(x, -.1, z); m.rotation.y = q() * 6; seaWorld.add(m); }
+  // Snow, leaves, sand or dust falls on every island that is not clear.
+  weather = PLOTS.map((_, i) => hiding(i)).flatMap((h, i) => h ? Array.from({ length: Math.round(h * 34) }, () => { const a = q() * 6.28, d = Math.sqrt(q()) * 1.05; return { i, a, d: d * isleAt(i).shore(a > Math.PI ? a - 6.28319 : a) * MINI, y: q() * 6, v: .7 + q() * .7, s: .7 + q() * .7 }; }) : []);
+  fall = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16, 0), new THREE.MeshLambertMaterial({ emissive: '#8f9aa3', emissiveIntensity: .3 }), Math.max(1, weather.length)); fall.frustumCulled = false; weather.forEach((f, n) => fall.setColorAt(n, dropColor.set(ISLES[f.i].w === 1 ? LEAF[n % 6] : VEIL[ISLES[f.i].w][n % 4 ? 0 : 1]))); fall.count = weather.length; seaWorld.add(fall);
   seaArrow = arrow.clone(); seaWorld.add(seaArrow);
   $('app').classList.add('atsea'); $('seaTags').innerHTML = PLOTS.map((_, n) => isleTag(n)).join(''); seaArrow.visible = false; draw.w = 0; eyeSet = false; letGo();
 }
@@ -117,6 +124,7 @@ function drawSea(dt) {
   ducks.forEach((m, n) => { m.position.y = -.1 + Math.sin(clock * 1.6 + n) * .07 + Math.sin(m.hop * Math.PI) * 1.3; m.rotation.y = n + Math.sin(clock * .4 + n) + m.hop * 6; });
   fishes.forEach(m => { if (!m.visible) return; const [x, z, a] = m.at, t = m.t; m.position.set(x + Math.sin(a) * (t - .5) * 3, Math.sin(t * Math.PI) * 2 - .6, z + Math.cos(a) * (t - .5) * 3); m.rotation.set((t - .5) * -2.4, a + Math.PI / 2, 0, 'YXZ'); });
   minis.forEach((m, i) => { m.props.visible = Math.hypot(PLOTS[i][0] - o.x, PLOTS[i][1] - o.z) < 46; if (m.flag) m.flag.cloth.rotation.y = Math.sin(clock * 3 + i) * .35; if (m.cloud) m.cloud.children.forEach((c, n) => { c.position.y = c.at + Math.sin(clock * .7 + n * 1.3) * .22; }); });
+  weather.forEach((f, n) => { const w = ISLES[f.i].w; f.y -= f.v * dt * [1.6, 1.1, .5, .45][w]; if (f.y < .4) f.y += 5.6; const wind = w === 2 ? ((clock * f.v * 1.6 + f.a * 3) % 5) - 2.5 : Math.sin(clock * f.v + f.a * 5) * (w === 1 ? .8 : .35), s = f.s * smooth((6 - f.y) * 1.5) * smooth((f.y - .4) * 3); mat4.compose(v1.set(PLOTS[f.i][0] + Math.cos(f.a) * f.d + wind, f.y, PLOTS[f.i][1] + Math.sin(f.a) * f.d), quat.setFromEuler(turn.set(clock * f.v + f.a, f.a, clock * f.v)), w === 1 ? v2.set(s * 1.5, s * .3, s * 2) : w === 2 ? v2.set(s * 2.4, s * .5, s * .5) : v2.setScalar(s)); fall.setMatrixAt(n, mat4); }); fall.instanceMatrix.needsUpdate = true;
   const g = o.land < 0 ? seaGoal() : -1; seaArrow.visible = g >= 0; if (g >= 0) { seaArrow.position.set(o.x, 3.4 + Math.sin(clock * 5) * .1, o.z); seaArrow.scale.setScalar(1.2); seaArrow.rotation.y = Math.atan2(PLOTS[g][0] - o.x, PLOTS[g][1] - o.z); }
   // The colour of the water runs from one row of islands to the next.
   const row = clamp((o.z / 32) + 1.5, 0, 2.999), n = Math.floor(row), k = smooth(row - n); waterMat.color.copy(SEACOLOR[n][0]).lerp(SEACOLOR[n + 1][0], k); ocean.background.copy(waterMat.color).multiplyScalar(.9);
@@ -137,19 +145,41 @@ function paintWorld(cv) {
   cv.width = WORLDW; cv.height = WORLDH; const c = cv.getContext('2d'), k = WORLDW / 112, g = c.createLinearGradient(0, 0, 0, WORLDH); SEACOLOR.forEach(([v], i) => g.addColorStop((i + .5) / 4, '#' + v.getHexString())); c.fillStyle = g; c.fillRect(0, 0, WORLDW, WORLDH);
   const im = c.getImageData(0, 0, WORLDW, WORLDH), col = new Color(), low = new Color();
   PLOTS.forEach((_, i) => {
-    const w = isleAt(i), cx = (PLOTS[i][0] + 56) * k, cz = (PLOTS[i][1] + 68) * k, r = Math.ceil(w.wide * MINI * BIGGER * k * 1.12), open = canLand(i);
+    const w = isleAt(i), cx = (PLOTS[i][0] + 56) * k, cz = (PLOTS[i][1] + 68) * k, r = Math.ceil(w.wide * MINI * BIGGER * k * 1.12);
     for (let y = Math.max(0, Math.floor(cz - r)); y < Math.min(WORLDH, cz + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(WORLDW, cx + r); x++) {
       const mx = (x - cx) / k / MINI / BIGGER, mz = (y - cz) / k / MINI / BIGGER, on = groundAt(i, mx, mz, col), o = (y * WORLDW + x) * 4; if (!on) { if (Math.hypot(mx, mz) < w.shore(Math.atan2(mz, mx)) * 1.12) for (let q = 0; q < 3; q++) im.data[o + q] = mix(im.data[o + q], 255, .3); continue; }
-      low.copy(col).convertLinearToSRGB(); if (!open) { const v = (low.r + low.g + low.b) / 3 * .35 + .55; low.setRGB(v, v, v + .03, THREE.LinearSRGBColorSpace); } im.data[o] = low.r * 255; im.data[o + 1] = low.g * 255; im.data[o + 2] = low.b * 255;
+      low.copy(col).convertLinearToSRGB(); im.data[o] = low.r * 255; im.data[o + 1] = low.g * 255; im.data[o + 2] = low.b * 255;
     }
   });
   c.putImageData(im, 0, 0); c.setLineDash([3, 9]); c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = '#ffffffb0';
   for (let i = 0; i + 1 < ISLES.length; i++) { const a = PLOTS[i], b = PLOTS[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d; let s = 0, e = d; while (s < d && offShore(i, a[0] + ux * s, a[1] + uz * s) < 3.4) s += .5; while (e > s && offShore(i + 1, a[0] + ux * e, a[1] + uz * e) < 3.4) e -= .5; c.beginPath(); c.moveTo((a[0] + ux * s + 56) * k, (a[1] + uz * s + 68) * k); c.lineTo((a[0] + ux * e + 56) * k, (a[1] + uz * e + 68) * k); c.stroke(); }
 }
+// The weather over the painted map: soft clouds with the island's colour in them, and flakes, leaves, sand or dust that keep moving.
+let stormOf = null;
+function storm(cv) {
+  cv.width = WORLDW; cv.height = WORLDH; const c = cv.getContext('2d'), k = WORLDW / 112, q = rnd01(41), puffsOf = [], bitsOf = []; stormOf = cv;
+  const blob = col => { const b = document.createElement('canvas'); b.width = b.height = 64; const x = b.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32), h = '#' + col.getHexString(); g.addColorStop(0, h); g.addColorStop(.55, h + 'd0'); g.addColorStop(1, h + '00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return b; };
+  ISLES.forEach((w, i) => {
+    const h = hiding(i); if (!h) return; const cx = (PLOTS[i][0] + 56) * k, cz = (PLOTS[i][1] + 68) * k, reach = a => w.shore(a > Math.PI ? a - 6.28319 : a) * MINI * BIGGER * k, [light, deep] = VEIL[w.w], shut = h === 1, soft3 = [blob(veilTint(i, .22)), blob(veilTint(i, .5))];
+    for (let n = 0, all = shut ? 26 : Math.round(h * 14); n < all; n++) { const a = n * 2.4, d = Math.sqrt((n + .5) / all) * reach(a % 6.28319) * .95; puffsOf.push({ x: cx + Math.cos(a) * d, y: cz + Math.sin(a) * d, r: (shut ? 17 : 14) + q() * 11, im: soft3[+(n % 3 === 0)], o: shut ? .62 : h * .7, t: q() * 6, v: .3 + q() * .4 }); }
+    for (let n = 0, all = Math.round((shut ? 34 : 26 * h) + 4); n < all; n++) { const a = q() * 6.28, d = Math.sqrt(q()) * reach(a); bitsOf.push({ w: w.w, x: cx + Math.cos(a) * d, y: cz + Math.sin(a) * d, r: 1.5 + q() * 2, t: q(), v: .5 + q() * .5, c: w.w === 1 ? LEAF[n % 6] : n % 5 ? light : deep }); }
+  });
+  const paint = t => {
+    c.clearRect(0, 0, WORLDW, WORLDH);
+    for (const p of puffsOf) { c.globalAlpha = p.o * (.85 + .15 * Math.sin(t * p.v + p.t)); const x = p.x + Math.sin(t * p.v + p.t) * 5; c.drawImage(p.im, x - p.r, p.y - p.r * .8, p.r * 2, p.r * 1.6); }
+    for (const b of bitsOf) {
+      const m = (b.t + t * b.v * [.28, .2, .3, .12][b.w]) % 1; c.globalAlpha = Math.min(1, m * 5, (1 - m) * 5); c.fillStyle = b.c; const side = Math.sin(t * b.v * 2 + b.t * 9);
+      if (b.w === 2) { c.fillRect(b.x - 26 + m * 52, b.y + side * 2, b.r * 5, b.r * .9); continue; }
+      const x = b.x + side * (b.w === 1 ? 9 : 4), y = b.y - 24 + m * 48; c.beginPath(); if (b.w === 1) c.ellipse(x, y, b.r * 2, b.r, side * 1.4, 0, 7); else c.arc(x, y, b.r * (b.w === 3 ? .8 + .4 * side : 1), 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+  };
+  let was = 0; const loop = now => { if (stormOf !== cv || !cv.isConnected) return; if (now - was > 40) { was = now; paint(now / 1000); } requestAnimationFrame(loop); }; paint(3); if (!calm) requestAnimationFrame(loop);
+}
 const heroMark = () => `<span class="foxmark">${pic('face.' + S.hero)}</span>`;
 function worldMap() {
   const sea3 = sail3.on, px = sea3 ? sail3.x : PLOTS[S.isle][0], pz = sea3 ? sail3.z : PLOTS[S.isle][1] - 1, won = ISLES.filter((_, i) => stateOf(i)?.won).length;
-  return `<div class="world" role="group" aria-label="${T.world}"><canvas id="worldCv"></canvas>${ISLES.map((w, i) => { const open = canLand(i), here = i === S.isle, act = !open ? 'shutIsle' : here && !sea3 ? 'mapPage' : 'voyage'; return `<button style="left:${((PLOTS[i][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[i][1] + 68) / 1.36).toFixed(1)}%" class="spot" data-act="${act}" data-k="isle" data-i="${i}" aria-label="${T.names[i]}. ${open ? isleDone(i) + '%' : `${T.closed}: ${T.parts[PARTS[i - 1][0]]}`}">${isleTag(i)}</button>`; }).join('')}<button style="left:${((PLOTS[HOME][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[HOME][1] + 68) / 1.36).toFixed(1)}%" class="spot home${store.get(kid().key + '-home') ? '' : ' new'}" data-act="voyage" data-i="${HOME}" aria-label="${T.homeIsle}">${isleTag(HOME)}</button><i class="pinned" style="left:${((px + 56) / 1.12).toFixed(1)}%;top:${((pz + 68) / 1.36).toFixed(1)}%">${heroMark()}</i></div><p class="count worldcount">${icon('flag')}${won} / ${ISLES.length}</p>`;
+  return `<div class="world" role="group" aria-label="${T.world}"><canvas id="worldCv"></canvas><canvas id="stormCv"></canvas>${ISLES.map((w, i) => { const open = canLand(i), here = i === S.isle, act = !open ? 'shutIsle' : here && !sea3 ? 'mapPage' : 'voyage'; return `<button style="left:${((PLOTS[i][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[i][1] + 68) / 1.36).toFixed(1)}%" class="spot" data-act="${act}" data-k="isle" data-i="${i}" aria-label="${T.names[i]}. ${open ? isleDone(i) + '%' : `${T.closed}: ${T.parts[PARTS[i - 1][0]]}`}">${isleTag(i)}</button>`; }).join('')}<button style="left:${((PLOTS[HOME][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[HOME][1] + 68) / 1.36).toFixed(1)}%" class="spot home${store.get(kid().key + '-home') ? '' : ' new'}" data-act="voyage" data-i="${HOME}" aria-label="${T.homeIsle}">${isleTag(HOME)}</button><i class="pinned" style="left:${((px + 56) / 1.12).toFixed(1)}%;top:${((pz + 68) / 1.36).toFixed(1)}%">${heroMark()}</i></div><p class="count worldcount">${icon('flag')}${won} / ${ISLES.length}</p>`;
 }
 // The small map on the left: this island, what is clear, and where Pip runs. It can be folded away.
 const MINIMAP = 232; let miniIndex = null, miniOf = -1, miniAt = -9, miniK = 1;

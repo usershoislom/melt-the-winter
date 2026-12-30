@@ -41,7 +41,7 @@ let mates = [];
 const matePay = m => (3 + m.s.pack) * (1 + W.w * .4), mateCoins = () => Math.round(mates.reduce((n, m) => n + matePay(m) * Math.min(1, m.sum / MATE_TANK[m.s.pack]), 0));
 function dressMate(m) {
   m.kit?.forEach(o => m.g.remove(o)); const tool = group(...makeTool(W.w, m.s.tool ? m.s.tool + 1 : 0)), pack = group(...makePack(W.w, m.s.pack + 1)), box = MODELS('mate.' + m.k); box.computeBoundingBox();
-  tool.scale.setScalar(m.s.tool ? .55 : .8); tool.position.set(.36, .42, .26); tool.rotation.x = .5; pack.scale.setScalar(.5 + m.s.pack * .06); pack.position.set(0, .45, box.boundingBox.min.z * .72); m.kit = [tool, pack]; m.g.add(tool, pack);
+  tool.scale.setScalar(m.s.tool ? .55 : .8); tool.position.set(.3, .4, .3); tool.rotation.x = .5; pack.scale.setScalar(.5 + m.s.pack * .06); pack.position.set(0, .45, box.boundingBox.min.z * .72); m.kit = [tool, pack]; m.g.add(tool, pack);
 }
 // Everyone starts beside Pip, so that on a new island the helpers come off the boat together with Pip.
 function callMates() { mates.forEach(m => world.remove(m.g)); mates = Object.keys(S.mates).map((k, i, all) => { const m = { k, i, s: S.mates[k], g: group(model('mate.' + k)), a: 0, fill: 0, sum: 0, loads: 0, wait: i * .25, goal: null, hop: 0, slow: 0, ghost: 0 }; [m.x, m.z] = roomAt(hero.x, hero.z, i / all.length * 6.283 + .5, 1.9); m.y = ground(m.x, m.z); m.g.scale.setScalar(.95); dressMate(m); world.add(m.g); return m; }); }
@@ -89,7 +89,7 @@ function drawElder(dt) {
   if (!elder) return; elder.t += dt; const { f } = elder, t = smooth(elder.t / 2.4), x = mix(CAMP.x - 2.9, ELDER[0], t), z = mix(CAMP.z - .3, ELDER[1], t), going = elder.t < 2.4, ph = clock * 8, look = Math.atan2(hero.x - x, hero.z - z); if (elder.hop > 0) elder.hop = Math.max(0, elder.hop - dt * 1.6);
   elder.a = d2(elder.a, going ? .4 : look, dt * 4); f.position.set(x, ground(x, z) + Math.sin(elder.hop * Math.PI) * .6, z); f.rotation.y = elder.a; f.legs.forEach((l, i) => { l.rotation.x = going ? Math.sin(ph + i * Math.PI) * .7 : 0; }); f.lid.visible = clock % 4.3 < .13; f.tail.rotation.y = Math.sin(clock * 2.6) * .3; f.head.rotation.z = Math.sin(clock * 1.3) * .06;
   // Waves until Pip comes.
-  f.arms[0].rotation.set(-.15, 0, Math.hypot(hero.x - x, hero.z - z) > 4 ? -2.5 + Math.sin(clock * 7) * .35 : -.45);
+  f.arms[0].rotation.set(-.15, 0, Math.hypot(hero.x - x, hero.z - z) > 4 ? -2.5 + Math.sin(clock * 7) * .35 : -.12);
 }
 
 // Surprises. While Pip clears snow, now and then a shining parcel jumps out ahead of him.
@@ -110,9 +110,10 @@ function openGift() {
   hud(); save();
 }
 function moveSurprises(dt, working) {
-  if (S.won || S.tut < 9) return;
-  if (gift) { gift.t += dt; if (Math.hypot(gift.x - hero.x, gift.z - hero.z) < 1.7 && gift.t > .4) openGift(); else if (gift.t > 45) { world.remove(gift.m); gift = null; giftIn = 15; } }
-  else if (working && (giftIn -= dt) <= 0 && !guest) throwGift();
+  // A parcel that lies there when the last spot is cleared can still be opened.
+  if (S.tut < 9) return;
+  if (gift) { gift.t += dt; if (Math.hypot(gift.x - hero.x, gift.z - hero.z) < 2.1 && gift.t > .4) openGift(); else if (gift.t > 45) { world.remove(gift.m); gift = null; giftIn = 15; } }
+  else if (!S.won && working && (giftIn -= dt) <= 0 && !guest) throwGift();
 }
 // Now and then somebody runs away with the coins. Catching them is a bonus; if they get away, nothing is lost.
 let guest = null, guestIn = 55;

@@ -14,8 +14,8 @@ sys.path.insert(0, str(HERE))
 
 
 def makers():
-    import heroes, things, places, nature
-    return heroes.MAKERS + things.MAKERS + places.MAKERS + nature.MAKERS
+    import blocks, heroes, things, places, nature
+    return blocks.MAKERS + heroes.MAKERS + things.MAKERS + places.MAKERS + nature.MAKERS
 
 
 def work(share, of, only):

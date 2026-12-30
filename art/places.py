@@ -1,7 +1,7 @@
 """Buildings, camps, the boat and what can be bought for the island. Front looks along +z. A name with a dot at the end is a moving part."""
 import math
 from shapes import *
-from heroes import INK, RED, SUN, BLUE, WHITE, GOLD, LEAFG, WOODC, WOODD, CREAM, FOX
+from blocks import INK, RED, SUN, BLUE, WHITE, GOLD, LEAFG, WOODC, WOODD, CREAM, FOX
 from things import AUTUMN, LEAF_OUTLINE, STEEL, STEELD, FORWARD, scaled
 from nature import STARS
 
