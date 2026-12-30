@@ -1,10 +1,35 @@
-// Keeps the whole game on the device. build.py fills in the version and the list of files.
-const VERSION = '0822669a2ac2', FILES = ["./", "art.js", "family.js", "font.css", "game.js", "home.html", "home/game.js", "home/land.js", "home/models.js", "home/sounds.js", "home/tasks.js", "home/text.js", "home/ui.js", "home/world.js", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "icons.js", "isles.js", "land.js", "life.js", "manifest.webmanifest", "math.js", "models.js", "photo.js", "play.js", "props.js", "quiz-voice.js", "quiz.js", "sea.js", "shell.js", "sound.js", "sounds.js", "text-es.js", "text-family.js", "text-fr.js", "text-names.js", "text-pt.js", "text-voice.js", "text.js", "three.global.js", "ui.js", "voice-tasks.js", "voice-words.js", "voice.js", "voice/LICENSE.txt", "voice/NOTICE.md", "voice/worker.js", "welcome.js", "world.js"];
-const BOX = 'melt-files-' + VERSION;
-self.addEventListener('install', e => e.waitUntil(caches.open(BOX).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith('melt-files-') && k !== BOX).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// Keeps the game on the device. Nothing is downloaded here while the game starts: what the page loads is kept as it comes, and the page
+// says when the rest can follow. Files in f/ carry a mark of their contents in the name, so a kept one is always right, also in the next version.
+const BOX = 'melt-files', here = f => new URL(f, self.registration.scope).href;
+self.addEventListener('install', () => self.skipWaiting());
+// Up to version 1.8 every release kept a copy of its own, and a page opened from it would still be the old one: it is opened anew, once.
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(k => k.startsWith('melt-files-')); await Promise.all(old.map(k => caches.delete(k))); await self.clients.claim();
+  if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+})()));
+
+// The page itself comes from the internet, so a new version is seen at once; without the internet, or when it is slow, the kept one opens.
+async function page(key) {
+  const kept = await (await caches.open(BOX)).match(here(key)), fresh = fetch(here(key), { cache: 'no-cache' }); if (!kept) return fresh;
+  return Promise.race([fresh.then(r => r.ok ? r : kept).catch(() => kept), new Promise(r => setTimeout(r, 2500, kept))]);
+}
+async function file(e) {
+  const box = await caches.open(BOX), kept = await box.match(e.request, { ignoreSearch: true }); if (kept) return kept;
+  const r = await fetch(e.request); if (r.ok && e.request.url.startsWith(here('f/'))) e.waitUntil(box.put(e.request, r.clone()).catch(() => {})); return r;
+}
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(caches.open(BOX).then(c => c.match(e.request.mode === 'navigate' && !url.pathname.endsWith('/home.html') ? './' : e.request, { ignoreSearch: true })).then(hit => hit || fetch(e.request)));
+  const url = new URL(e.request.url); if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(e.request.mode === 'navigate' ? page(url.pathname.endsWith('/home.html') ? 'home.html' : './') : file(e));
 });
+
+// Saves everything a version needs, one file after another. Only when all of it is here does the kept page change and the old files go.
+let filling = null;
+async function fill({ version, files, more, pages }) {
+  const box = await caches.open(BOX), all = [...files, ...more, ...pages].map(here), get = async (f, how) => { const r = await fetch(here(f), how); if (!r.ok) throw Error(f + ' ' + r.status); return r; };
+  for (const f of files) if (!await box.match(here(f))) await box.put(here(f), await get(f));
+  const fresh = []; for (const f of pages) { const r = await get(f, { cache: 'no-cache' }); if (!(await r.clone().text()).includes(version)) return; fresh.push([here(f), r]); }
+  for (const f of more) await box.put(here(f), await get(f, { cache: 'no-cache' }));
+  for (const [f, r] of fresh) await box.put(f, r);
+  for (const r of await box.keys()) if (!all.includes(r.url)) await box.delete(r);
+}
+self.addEventListener('message', e => { if (e.data?.version) e.waitUntil(filling ||= fill(e.data).catch(() => {}).then(() => { filling = null; })); });
