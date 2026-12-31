@@ -119,7 +119,7 @@ else{star=film*(.35+lace*1.6+.9*smoothstep(.82,.95,n3)*(.5+.5*sin(uTime*6.+n2*40
   emissivemap_fragment: 'totalEmissiveRadiance+=vec3(.6,.5,1.)*star*.7;',
   roughnessmap_fragment: 'roughnessFactor=mix(roughnessFactor-.25*damp,.08,wet);',
   normal_fragment_maps: 'if(wet>.01){vec2 wv=vW.xz*6.;normal=normalize(normal+(viewMatrix*vec4(sin(wv.x*1.7+uTime*2.2+n2*5.)*.07*wet,0.,cos(wv.y*1.5-uTime*1.9+n1*5.)*.07*wet,0.)).xyz);}',
-  lights_fragment_begin_: `if(uLit>.5){vec2 at=vW.xz/uSpan+.5;at.x*=.5;float wide=smoothstep(1.4,3.,vAge);vec2 s2=vec2(texture2D(uSunMap,at).r,texture2D(uSunMap,at+vec2(.5,0.)).r);bakedSun=mix(s2.x,s2.y,wide)*wallSun(vW);
+  lights_fragment_begin_: `if(uLit>.5){vec2 at=vW.xz/uSpan+.5;at.x*=.5;float wide=smoothstep(1.4,3.,vAge);bakedSun=wide<1.?texture2D(uSunMap,at).r:0.;if(wide>0.)bakedSun=mix(bakedSun,texture2D(uSunMap,at+vec2(.5,0.)).r,wide);if(bakedSun>.02)bakedSun*=wallSun(vW);
 at=vW.xz/uSpan+.5;at.x/=3.;bakedSky=mix(texture2D(uSkyMap,at).rgb,texture2D(uSkyMap,at+vec2(.3333,0.)).rgb,wide)*${MOST_}*wallSky(vW);float gl=texture2D(uSkyMap,at+vec2(.6667,0.)).r;bakedGlow=uFire*gl*gl*2.2;}`,
   opaque_fragment: `if(uSkyOn>.5&&wet>.01){vec3 v=normalize(vViewPosition);float f=.05+.75*pow(1.-max(0.,dot(normal,v)),3.);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyBack(normal,v),f*wet*step(uKind,.5)*.75);}`
 });

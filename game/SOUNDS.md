@@ -2,6 +2,8 @@
 
 The first choice for most moments and all voices are made by `art/voices.py`: soft, short, without high notes. The recordings are in the public domain (CC0); they were cut, levelled, softened and turned into mp3 by `art/sounds.py`.
 
+Steps and the second to fourth take of melt, leaves, sand, dust, coin, button and jump are made by `art/takes.py`, nothing recorded.
+
 | In the game | File | From | Page | Length |
 | --- | --- | --- | --- | --- |
 | melt 1 | made by art/voices.py | | | 0.3 s |

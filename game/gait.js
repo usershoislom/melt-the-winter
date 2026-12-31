@@ -57,13 +57,16 @@ const GAIT = (() => {
       a.set(out[7], out[8], out[9]); if (t > .01) a.lerp(b.set(.1, -.34 + out[8] * .12, .98 + out[9] * .1), t * .82); a.x = Math.max(a.x, .06); fox.arms[1].quaternion.setFromUnitVectors(DOWN, a.normalize()); fox.hand.position.set(.38, .84, 0).addScaledVector(a, .3).add(b.set(.01, .035, .05));
       soften(dt);
       // Feet. The place of a foot: forwards f and to the side of Pip, in the metres of the island.
-      const spot = (o, side, f) => o.set(P.x + (cs * side + sn * f) * k, 0, P.z + (-sn * side + cs * f) * k), wide = SIDE * mx(1, .8, m), front = carry / 2 / k; let busy = feet.some(f => f.step >= 0); s.slide = s.stretch = 0; const fresh = s.fresh; s.fresh = false;
+      const spot = (o, side, f) => o.set(P.x + (cs * side + sn * f) * k, 0, P.z + (-sn * side + cs * f) * k), wide = SIDE * mx(1, .8, m), front = carry / 2 / k; let busy = feet.some(f => f.step >= 0); s.slide = s.stretch = 0;
+      // Pip was put somewhere else (a boat, a way round a rock): the feet come along instead of staying behind.
+      const px = P.x - (s.px ?? P.x), pz = P.z - (s.pz ?? P.z), far2 = Math.hypot(px, pz) > 1; s.px = P.x; s.pz = P.z; if (far2) for (const f of feet) { f.x += px; f.z += pz; f.at.x += px; f.at.z += pz; f.seen = null; if (f.step >= 0) { f.from.x += px; f.from.z += pz; } }
+      const fresh = s.fresh; s.fresh = false;
       for (let n = 0; n < 2; n++) {
         const f = feet[n], hp = round1(ph + n * .5), o6 = 13 + n * 3, was = f.held; let lift = 0, tilt = 0;
         if (air) { f.held = false; f.step = -1; spot(f.at, f.s * wide, cl(out[14 + n * 3], -.2, .25)); f.at.y = P.y + cl(out[o6], 0, .3) * .5 * k; f.air = true; }
         else if (going) {
           if (hp < hold) { if (!f.held) { spot(a, f.s * wide, fresh ? 0 : front - hp / hold * 2 * front); land(f, a.x, a.z, yaw, v); f.air = false; } }
-          else { if (f.held || f.step >= 0) { f.held = false; f.step = -1; f.from.copy(f.at); f.from.sub(P); f.fromA = yaw; f.begin = hp; }
+          else { if (f.held || f.step >= 0 || f.air) { f.held = f.air = false; f.step = -1; f.from.copy(f.at); f.from.sub(P); f.fromA = yaw; f.begin = hp; }
             // In the air: from where it left the ground to where it will come down, seen from Pip.
             const u = cl((hp - (f.begin ?? hold)) / Math.max(.05, 1 - (f.begin ?? hold))), e = u * u * (3 - 2 * u), d = yaw - (f.fromA ?? yaw), x = f.from.x * Math.cos(d) + f.from.z * Math.sin(d), z = -f.from.x * Math.sin(d) + f.from.z * Math.cos(d); spot(a, f.s * wide, front); f.u = u; f.at.set(mx(P.x + x, a.x, e), 0, mx(P.z + z, a.z, e));
             lift = Math.sin(Math.PI * Math.min(1, u * 1.05)) * mx(.1, .2, s.run) + cl(out[o6], 0, .5) * .35 * Math.sin(Math.PI * u); tilt = out[o6 + 2] * .62 * Math.sin(Math.PI * Math.min(1, u * .9 + .1)); }

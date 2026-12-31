@@ -8,7 +8,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => { try { return settled < 1e12; } catch { return false; } }, null, { timeout: 120000 });
   const out = await p.evaluate(async isle => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), shut = () => { try { close(); } catch { } $('veil').hidden = true; }; window.requestAnimationFrame = () => 0; renderer.render = () => {}; SOUND.set(false); if (typeof LIGHT !== 'undefined') await LIGHT.open(isle).catch(() => 0);
-    await MODELS.with(['extra', 'world' + Math.floor(isle / 3), 'goods' + Math.floor(isle / 3)]); shut(); S.tut = 9; if (isle !== S.isle) { S.isle = isle; S.open = isle; buildWorld(isle); await wait(300); }
+    await MODELS.with(['extra', 'world' + Math.floor(isle / 3), 'goods' + Math.floor(isle / 3)]); shut(); S.tut = 9; if (isle !== S.isle) { S.open = isle; begin({ ...S, ...freshIsle(), isle }); S.tut = 9; await wait(300); shut(); }
     const log = { jobs: 0, bought: [], steps: 0, seconds: 0, stretch: 0, spent: 0, stuck: 0, half: 0, lit: null }, dt = 1 / 30; let to = -1, still = 0, away = 0, side = 1, x0 = hero.x, z0 = hero.z; const t0 = performance.now(), s0 = typeof gait !== 'undefined' ? gait.steps : 0;
     const solve = async () => { const j = job; log.jobs++; if (j.v !== undefined && $('ok') && typeof j.t.ans === 'number' && document.querySelector('.keys')) { for (const c of String(j.t.ans)) key(c); check(); } else solved(); for (let i = 0; i < 60 && !$('veil').hidden && job; i++) await wait(50); shut(); };
     for (let n = 0; n < 30 * 60 * 40 && !(S.won && !S.last); n++) {
