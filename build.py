@@ -67,7 +67,7 @@ def bundle(pages):
 
     code = lambda text: gzip.compress(text.encode(), 9, mtime=0)
     add('three.bin', code((GAME / 'three.global.js').read_text('utf-8')))
-    for p in sorted([*GAME.glob('models/*.bin'), *GAME.glob('sounds/*.bin')]):
+    for p in sorted([*GAME.glob('models/*.bin'), *GAME.glob('sounds/*.bin'), *GAME.glob('light/*.bin')]):
         add(p.relative_to(GAME).as_posix(), p.read_bytes())
     add('gunzip.js', (GAME / 'gunzip.js').read_bytes())
     css = re.sub(r'url\((fonts/[^)]+)\)', lambda m: f'url({add(m[1], (GAME / m[1]).read_bytes())})', (GAME / 'font.css').read_text('utf-8'))

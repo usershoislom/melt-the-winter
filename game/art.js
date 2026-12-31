@@ -59,12 +59,14 @@ diffuseColor.rgb*=1.+g*.34*near;}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vFx.y*.9;')
       // A soft light along the edge lifts every figure from the background.
       .replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.22;\n#include <opaque_fragment>');
-    extra?.(s);
+    extra?.(s); if (typeof bakeInto === 'function') bakeInto(s, material.still);
   };
   if (extra) material.customProgramCacheKey = () => material.uuid;
   return material;
 }
 const MAT = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 }));
+// The same for figures whose light is baked (light.js).
+const STILLS = o => { const m = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0, ...o })); m.still = true; m.customProgramCacheKey = () => 'still'; return m; }, MATLIT = STILLS(), MOST_ = '1.6';
 
 // Figures come in packs (models/*.bin, made by art/pack.py). A figure can be asked for at any time: until its pack is there it is empty
 // but has its size, and it fills in by itself. MODELS.with() waits for packs, MODELS.has() tells whether a figure is there.
@@ -105,9 +107,11 @@ const MODELS = (() => {
   return get;
 })();
 // The same figure with fewer triangles, for when it is far away: corners that lie close together become one.
-const COARSE = new Map();
+const COARSE = new WeakMap();
 function coarse(g) {
   if (g.cell) return g; if (COARSE.has(g)) return COARSE.get(g);
+  // One of many figures of the same shape that differ only in their light: the shape is worked out once.
+  if (g.from) { const f = coarse(g.from), l = new THREE.BufferGeometry(); for (const k in g.attributes) l.setAttribute(k, g.attributes[k]); l.setIndex(f.index); l.boundingSphere = f.boundingSphere; l.keep = true; l.cell = f.cell; COARSE.set(g, l); return l; }
   const p = g.attributes.position.array, n = g.attributes.normal.array, box = g.boundingBox, size = box.getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / 17, home = new Map(), to = new Uint32Array(p.length / 3), out = [];
   for (let i = 0; i < to.length; i++) { const a = i * 3, key = `${Math.floor((p[a] - box.min.x) / cell)},${Math.floor((p[a + 1] - box.min.y) / cell)},${Math.floor((p[a + 2] - box.min.z) / cell)},${n[a] > 0},${n[a + 1] > 0},${n[a + 2] > 0}`; if (!home.has(key)) home.set(key, i); to[i] = home.get(key); }
   for (let i = 0, ix = g.index.array; i < ix.length; i += 3) { const a = to[ix[i]], b = to[ix[i + 1]], c = to[ix[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }

@@ -81,10 +81,10 @@ function buildWorld(i) {
   boatZ = CAMP.z; while (Math.hypot(BOATX, boatZ) < shore(BOATX, boatZ) * 1.045) boatZ += .1; growTrees(); sowBeds();
   boat = new THREE.Group(); boat.position.set(BOATX, -.1, boatZ + 1); boat.rotation.y = 1.2; world.add(boat);
   flags = posts.map(p => { const f = place(makeFlag(), p.position.x + .75, p.position.z - .1); f.visible = false; return f; });
-  hideCoins(); guest = null; guestIn = 55; sweeps = []; steam = 0;
+  hideCoins(); guest = null; guestIn = 55; sweeps = []; steam = 0; LIGHT.lay(i);
 }
 function dressBoat() { boat.clear(); boat.add(model('boat'), ...PARTS.slice(0, S.boat).map(p => model('boat.' + p[0]))); }
-function dressBuild(k) { const on = S[k] > 0, m = builds[k]; m.traverse(o => { if (o.isMesh) o.material = on ? o.own : o.own === MAT ? GREY : o.own; }); m.rotation.z = on ? 0 : .13; m.position.y = ground(...SITES[k]) - (on ? 0 : .25); if (m.beam) m.beam.visible = on; if (m.fly) { m.fly.position.set(0, 0, 0); if (m.top) { m.top.scale.set(1, on ? 1 : .22, 1); m.top.position.y = on ? 0 : -.1; } } }
+function dressBuild(k) { const on = S[k] > 0, m = builds[k]; m.traverse(o => { if (o.isMesh) o.material = on ? o.own : o.own === MAT ? GREY : o.own === MATLIT ? GREYLIT : o.own; }); m.rotation.z = on ? 0 : .13; m.position.y = ground(...SITES[k]) - (on ? 0 : .25); if (m.beam) m.beam.visible = on; if (m.fly) { m.fly.position.set(0, 0, 0); if (m.top) { m.top.scale.set(1, on ? 1 : .22, 1); m.top.position.y = on ? 0 : -.1; } } }
 function layLoot() {
   loot.forEach(l => world.remove(l.m)); loot = []; let chests = 0;
   LOOT.forEach(([kind, x, z], id) => {

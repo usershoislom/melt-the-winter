@@ -13,7 +13,7 @@ const BITE = {
 };
 const thin = new Set(); let lastPop = 0;
 // Takes height off one tile and says how much went.
-function cut(n, k) { if (D[n] - k < .07) k = D[n]; D[n] -= k; stale[Math.floor(n / PER)] = 1; if (!D[n]) { B[n] = clock; zoneLeft[Z[n]]--; leftTiles--; thin.delete(n); if (coinAt.has(n)) showCoin(n, true); } else if (D[n] < .34) thin.add(n); return k; }
+function cut(n, k) { if (D[n] - k < .07) k = D[n]; D[n] -= k; stale[Math.floor(n / PER)] = 1; LIGHT.set(n); if (!D[n]) { B[n] = clock; zoneLeft[Z[n]]--; leftTiles--; thin.delete(n); if (coinAt.has(n)) showCoin(n, true); } else if (D[n] < .34) thin.add(n); return k; }
 // Returns how much snow went away.
 function melt(x, z, r, rate, dt, how, a = 0) {
   const j0 = Math.max(0, Math.floor((z - r) / ROW + (NJ - 1) / 2)), j1 = Math.min(NJ - 1, Math.ceil((z + r) / ROW + (NJ - 1) / 2)), i0 = Math.max(0, Math.floor((x - r) / WIDE + (NI - 1) / 2)), i1 = Math.min(NI - 1, Math.ceil((x + r) / WIDE + (NI - 1) / 2 + .5)), bite = BITE[how], sa = Math.sin(a), ca = Math.cos(a);
@@ -23,7 +23,7 @@ function melt(x, z, r, rate, dt, how, a = 0) {
     sum += cut(n, Math.min(D[n], rate * dt * (bite ? bite(q, i, j, dx * sa + dz * ca, dx * ca - dz * sa, Math.sqrt(1 - q)) : Math.sqrt(q)))); if (!D[n]) bare++;
   }
   // One quiet pop now and then, never a stream of them.
-  if (bare && how && clock - lastPop > .55) { lastPop = clock; SOUND.play(W.sound, { gain: .3, rate: .9 + Math.random() * .3 }); }
+  if (bare && how && clock - lastPop > .55) { lastPop = clock; SOUND.play(W.sound, { gain: .3 }); }
   return sum * AREA;
 }
 // Small mounds that are left over go by themselves.
@@ -125,7 +125,8 @@ function step(dt) {
 // Pip pushes into the snow with a full backpack: the backpack and the way home show why nothing melts.
 function nudgeHome() { toast(S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0', 0, T.full, 2000); $('toast').insertAdjacentHTML('beforeend', icon('arrow', 's') + icon('fire')); shake($('pack')); fox.no = 1; }
 // A foot has come down.
-function footfall(x, z, v) { }
+// Steps are heard only just: every second one while running. Snow crunches, bare ground is soft.
+let footing = 0; function footfall(x, z, v) { if (v < .6 || ++footing % (v > 3.4 ? 2 : 1)) return; const a = cellAt(x, z); SOUND.step(D[a] > .1 ? 'crunch' : 'step', D[a] > .1 ? .13 : .16); if (D[a] > .1) for (let i = 0; i < 3; i++) bit(C.white, .035 + Math.random() * .03, new Vector3(x, standOn(x, z) + .06, z), new Vector3((Math.random() - .5) * 1.6, 1 + Math.random() * .6, (Math.random() - .5) * 1.6), null, .35); }
 // What flies up while Pip works: water and steam from heat, powder from a fan, leaves, sand, star dust.
 let drip = 0;
 function shower(dt, how) {
@@ -186,11 +187,11 @@ function draw(dt) {
   const awake = full() && !S.won ? .35 : 1; fox.hand.children.forEach(m => { if (m === marsh) return; m.visible = !rest && !play; if (m.flick) m.scale.set(m.flick * awake * (1 + meltGlow * .15), m.flick * awake * (1 + Math.sin(clock * 17) * .1 + meltGlow * .45), m.flick * awake * (1 + meltGlow * .15)); if (m.twirl) m.rotation.y = clock * 9 * awake; }); fox.hand.rotation.y = !W.w ? 0 : Math.sin(clock * 11) * .5 * meltGlow;
   // The fire grows with every load of this island, and flares up under a new one.
   if (steam > 0) { steam = Math.max(0, steam - dt); if (Math.random() < dt * 9) { const k = KETTLE(); puff(W.steam, .4, k.x + (Math.random() - .5) * .3, k.y, k.z, 0, 1.6, 0, 1.4); } } const blaze = .34 * (1 + Math.min(.45, S.work * .03) + Math.min(1, steam) * .35);
-  camp0.fire.scale.set(blaze * 1.1, blaze * .8 * (1 + Math.sin(clock * 13) * .12), blaze); camp0.fire.rotation.y = clock * .7; camp0.soup.position.y = 1.2 + (steam > 0 ? Math.sin(clock * 20) * .015 : 0);
+  camp0.fire.scale.set(blaze * 1.1, blaze * .8 * (1 + Math.sin(clock * 13) * .12), blaze); camp0.fire.rotation.y = clock * .7; BAKE.uFire.value.setRGB(1, .42, .1).multiplyScalar((.9 + Math.sin(clock * 11) * .1 + Math.sin(clock * 17.3) * .07) * blaze * 2.3 * (1 + dusk * 1.2)); BAKE.uGrown.value = p; camp0.soup.position.y = 1.2 + (steam > 0 ? Math.sin(clock * 20) * .015 : 0);
   for (const t of pines) if (t.cap) { const d = depth(t.position.x + .9, t.position.z + .9) + depth(t.position.x - .9, t.position.z + .9); if (!d && t.cap.visible) { t.cap.scale.multiplyScalar(1 - dt * 1.8); if (t.cap.scale.x < .72) t.cap.visible = false; } }
   for (const t of plants) t.visible = t.grow > 0;
   for (const t of plants) if (t.grow < 1 && bareFor(t.position.x, t.position.z) > (W.wet ? 2.2 : .8)) { t.grow = Math.min(1, t.grow + dt * 1.3); t.scale.setScalar(Math.max(.001, t.size * t.grow * (1 + .4 * Math.sin(t.grow * Math.PI)))); }
-  for (const list of [pines, plants]) for (const m of list) { const dz = m.position.z - hero.z, on = m.visible && dz > -.7 && dz < 4.2 && Math.abs(m.position.x - hero.x) < 2.1 && !finale; if (on !== !!m.ghost) { m.ghost = on; m.traverse(o => { if (o.isMesh) o.material = on ? GHOST : MAT; }); } }
+  for (const list of [pines, plants]) for (const m of list) { const dz = m.position.z - hero.z, on = m.visible && dz > -.7 && dz < 4.2 && Math.abs(m.position.x - hero.x) < 2.1 && !finale; if (on !== !!m.ghost) { m.ghost = on; m.traverse(o => { if (o.isMesh) o.material = on ? GHOST : o.lit ? MATLIT : MAT; }); } }
   plantBeds(dt); moveAir(dt, p); sendLand(); drawCoins(); drawMates(dt); drawElder(dt);
   flags.forEach((f, i) => { if (!f.visible) return; f.cloth.rotation.y = Math.sin(clock * 3 + i) * .35; if (f.pop > 0) { f.pop = Math.max(0, f.pop - dt * 1.2); f.scale.setScalar(1 + Math.sin(f.pop * 14) * f.pop * .5); } });
   // Tiles within reach of the tool light up; rings of warm air or waves run from it.
@@ -231,7 +232,7 @@ let rich = [], richAt = -9, shade = false;
 function detail() {
   if (clock - richAt > 2 || clock < richAt) { richAt = clock; rich = []; world.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; const g = o.rich || o.geometry; if (g.keep && g.index.count > 2700) { o.rich = g; rich.push(o); } }); }
   const near = draw.h / (2 * Math.tan(camera.fov * Math.PI / 360)) / (slowed ? 9 : 5);
-  if (slowed) { for (const m of beds) if (m.geometry.index.count > 330) m.geometry = coarse(m.geometry); sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = shade = !shade; }
+  if (slowed) { for (const m of beds) if (m.geometry.index.count > 330) m.geometry = coarse(m.geometry); if (!LIGHT.on) { sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = shade = !shade; } else sun.shadow.autoUpdate = true; }
   for (const o of rich) { const e = o.matrixWorld.elements, low = coarse(o.rich), k = low.cell * Math.hypot(e[0], e[1], e[2]) * near / (Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) || 1); if (o.geometry === low ? k > 1.12 : k < 1) o.geometry = o.geometry === low ? o.rich : low; }
 }
 // The arrow shows the way home with a full backpack, to a surprise, to the last snow, and at the end to the grown-up fox and the boat.
@@ -315,7 +316,9 @@ function begin(s, byBoat) {
 
 // Puts the step that PACE has chosen into the picture.
 function lighten() {
-  const l = PACE.lite, size = l ? 1024 : 2048; quality = PACE.sharp; slowed = l > 0; sun.castShadow = l < 3; snow.forEach(t => { t.castShadow = l < 2; });
+  const l = PACE.lite, size = (l ? 1024 : 2048) / (LIGHT.on ? 2 : 1); quality = PACE.sharp; slowed = l > 0; sun.castShadow = l < 3 || LIGHT.on; snow.forEach(t => { t.castShadow = l < 2 && !LIGHT.on; });
+  // With baked light only those who move throw a counted shadow, and only near Pip.
+  { const c = sun.shadow.camera, r = LIGHT.on ? 10 : 21; if (c.right !== r) { Object.assign(c, { left: -r, right: r, top: r, bottom: -r }); c.updateProjectionMatrix(); } }
   if (!slowed) sun.shadow.autoUpdate = true; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.needsUpdate = true; }
 }
 let pace = .016, before = 0, saved = 0, slowed = false, postTurn = 0;

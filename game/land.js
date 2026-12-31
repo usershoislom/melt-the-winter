@@ -74,11 +74,12 @@ let kinds = 0;
 function grounded(material, vert, frag, more = {}) {
   const id = 'ground' + kinds++; material.customProgramCacheKey = () => id;
   material.onBeforeCompile = s => {
-    Object.assign(s.uniforms, LOOK);
+    Object.assign(s.uniforms, LOOK, BAKE);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime,uWet;${vert[0]}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert[1]}\nvW=transformed;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime,uKind,uWet,uTint;uniform vec3 uWater,uLow,uHigh,uGlow;uniform vec4 uTool;${frag[0]}${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime,uKind,uWet,uTint;uniform vec3 uWater,uLow,uHigh,uGlow;uniform vec4 uTool;${frag[0]}${NOISE}${BAKEHEAD}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat px=length(fwidth(vW.xz)),fine=1.-smoothstep(.02,.09,px),mid=1.-smoothstep(.1,.4,px);${frag[1]}`);
-    for (const [k, v] of Object.entries(more)) s.fragmentShader = s.fragmentShader.replace(`#include <${k}>`, `#include <${k}>\n${v}`);
+    // A name with _ at its end: the words go before that place and not after it.
+    for (const [k, v] of Object.entries(more)) s.fragmentShader = k.endsWith('_') ? s.fragmentShader.replace(`#include <${k.slice(0, -1)}>`, `${v}\n#include <${k.slice(0, -1)}>`) : s.fragmentShader.replace(`#include <${k}>`, `#include <${k}>\n${v}`);
   };
   return material;
 }
@@ -117,7 +118,10 @@ else if(uKind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,mix(uLow,uHigh,.72)*(.94
 else{star=film*(.35+lace*1.6+.9*smoothstep(.82,.95,n3)*(.5+.5*sin(uTime*6.+n2*40.)));diffuseColor.rgb=mix(diffuseColor.rgb,mix(uHigh,vec3(.45,.75,1.),n1),film*.75);}}`], {
   emissivemap_fragment: 'totalEmissiveRadiance+=vec3(.6,.5,1.)*star*.7;',
   roughnessmap_fragment: 'roughnessFactor=mix(roughnessFactor-.25*damp,.08,wet);',
-  normal_fragment_maps: 'if(wet>.01){vec2 wv=vW.xz*6.;normal=normalize(normal+(viewMatrix*vec4(sin(wv.x*1.7+uTime*2.2+n2*5.)*.07*wet,0.,cos(wv.y*1.5-uTime*1.9+n1*5.)*.07*wet,0.)).xyz);}'
+  normal_fragment_maps: 'if(wet>.01){vec2 wv=vW.xz*6.;normal=normalize(normal+(viewMatrix*vec4(sin(wv.x*1.7+uTime*2.2+n2*5.)*.07*wet,0.,cos(wv.y*1.5-uTime*1.9+n1*5.)*.07*wet,0.)).xyz);}',
+  lights_fragment_begin_: `if(uLit>.5){vec2 at=vW.xz/uSpan+.5;at.x*=.5;float wide=smoothstep(1.4,3.,vAge);vec2 s2=vec2(texture2D(uSunMap,at).r,texture2D(uSunMap,at+vec2(.5,0.)).r);bakedSun=mix(s2.x,s2.y,wide)*wallSun(vW);
+at=vW.xz/uSpan+.5;at.x/=3.;bakedSky=mix(texture2D(uSkyMap,at).rgb,texture2D(uSkyMap,at+vec2(.3333,0.)).rgb,wide)*${MOST_}*wallSky(vW);float gl=texture2D(uSkyMap,at+vec2(.6667,0.)).r;bakedGlow=uFire*gl*gl*2.2;}`,
+  opaque_fragment: `if(uSkyOn>.5&&wet>.01){vec3 v=normalize(vViewPosition);float f=.05+.75*pow(1.-max(0.,dot(normal,v)),3.);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyBack(normal,v),f*wet*step(uKind,.5)*.75);}`
 });
 const land = hexChunks(hexShape([[0, 0, 0], [.9, 0, .02], [1, -.055, .9], [1, -1.7, 1.57]]), landMat, { aXZ: [XZ, 2], aG: [G, 1], aB: [B, 1, true], aKind: [KINDF, 1], aCol: [TINTS3, 3] });
 // The cover: soft blocks. A thin one draws in and becomes a small mound before it is gone.
@@ -136,7 +140,8 @@ else{diffuseColor.rgb*=.95+.09*h1+(h2-.5)*.08*mid+(h3-.5)*.12*fine;
 float cr=length(vS-vec2(fract(vTile*7.)-.5,fract(vTile*13.)-.5)*.5)/(.2+.16*fract(vTile*29.)),has=step(.62,vTile)*step(.4,vUp)*mid;diffuseColor.rgb*=1.-has*(.3*smoothstep(1.,.75,cr)-.2*smoothstep(.22,.0,abs(cr-1.08)));}`], {
   normal_fragment_maps: 'float f1=noise2(vW.xz*11.),f2=noise2(vW.xz*11.+vec2(.25,0.)),f3=noise2(vW.xz*11.+vec2(0.,.25));normal=normalize(normal+(viewMatrix*vec4((f1-f2)*.26*mid,0.,(f1-f3)*.26*mid,0.)).xyz);',
   emissivemap_fragment: `float near=uTool.w*(1.-smoothstep(uTool.z*.55,uTool.z*1.05,distance(vW.xz,uTool.xy)));totalEmissiveRadiance+=uGlow*near*.42;
-if(uKind<.5||uKind>2.5){vec2 sp=vW.xz*15.;float s=dots(floor(sp)).b,tw=smoothstep(.55,1.,sin(uTime*(1.+s*2.)+s*90.))*step(.97,s)*smoothstep(.42,.1,length(fract(sp)-.5));totalEmissiveRadiance+=(uKind<.5?vec3(.75,.9,1.):vec3(1.,.8,.4))*tw*mid*.8;}`
+if(uKind<.5||uKind>2.5){vec2 sp=vW.xz*15.;float s=dots(floor(sp)).b,tw=smoothstep(.55,1.,sin(uTime*(1.+s*2.)+s*90.))*step(.97,s)*smoothstep(.42,.1,length(fract(sp)-.5));totalEmissiveRadiance+=(uKind<.5?vec3(.75,.9,1.):vec3(1.,.8,.4))*tw*mid*.8;}`,
+  lights_fragment_begin_: `if(uLit>.5){vec2 at=vW.xz/uSpan+.5;at.x*=.5;bakedSun=texture2D(uSunMap,at).r*wallSun(vW);at=vW.xz/uSpan+.5;at.x/=3.;bakedSky=texture2D(uSkyMap,at).rgb*${MOST_}*wallSky(vW);bakedGlow=uFire*max(0.,.3+.7*dot(normal,normalize((viewMatrix*vec4(uCamp-vW,0.)).xyz)))*1.6/(1.+pow(distance(uCamp,vW),4.)*.02);}`
 });
 const snowDeep = new THREE.MeshDepthMaterial(); snowDeep.customProgramCacheKey = () => 'cover'; snowDeep.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COVER[0]}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${COVER[1]}`); };
 const snow = hexChunks(hexShape([[0, .035, 0], [.88, -.02, .42], [1, -.13, 1.2], [1, -9, 1.5]]), snowMat, { aXZ: [XZ, 2], aG: [G, 1], aD: [D, 1, true] }, snowDeep);
@@ -144,10 +149,10 @@ const snow = hexChunks(hexShape([[0, .035, 0], [.88, -.02, .42], [1, -.13, 1.2],
 // What covers is drawn first, so that nothing is painted where it cannot be seen: figures, snow, ground, sea.
 snow.forEach(m => { m.renderOrder = 1; }); land.forEach(m => { m.renderOrder = 2; });
 const stale = new Uint8Array(CHUNKS * CHUNKS);
-function sendLand(all) { for (let c = 0; c < stale.length; c++) if (all || stale[c]) { stale[c] = 0; snow[c].own.aD.needsUpdate = true; land[c].own.aB.needsUpdate = true; if (all) { for (const k of ['aG', 'aKind', 'aCol']) land[c].own[k].needsUpdate = true; snow[c].own.aG.needsUpdate = true; } let any = false, dry = false; for (let a = c * PER; a < (c + 1) * PER; a++) { if (D[a]) any = true; if (K[a]) dry = true; if (any && dry) break; } snow[c].visible = any; land[c].visible = dry; } }
+function sendLand(all) { if (all) LIGHT.all(); for (let c = 0; c < stale.length; c++) if (all || stale[c]) { stale[c] = 0; snow[c].own.aD.needsUpdate = true; land[c].own.aB.needsUpdate = true; if (all) { for (const k of ['aG', 'aKind', 'aCol']) land[c].own[k].needsUpdate = true; snow[c].own.aG.needsUpdate = true; } let any = false, dry = false; for (let a = c * PER; a < (c + 1) * PER; a++) { if (D[a]) any = true; if (K[a]) dry = true; if (any && dry) break; } snow[c].visible = any; land[c].visible = dry; } }
 function paintCover() { LOOK.uKind.value = W.noise; LOOK.uWet.value = W.wet; LOOK.uTint.value = W.tint || 0; LOOK.uLow.value.set(W.low || '#a8522a'); LOOK.uHigh.value.set(W.high || '#e8842a');  }
 
-const sea = new THREE.Mesh(new THREE.CircleGeometry(260, 64).rotateX(-Math.PI / 2), grounded(new THREE.MeshStandardMaterial({ color: '#9cc4d8', roughness: .3 }), ['', ''], ['', 'float w1=noise2(vW.xz*.35+uTime*.12),w2=noise2(vW.xz*1.3-uTime*.25);diffuseColor.rgb*=.93+.12*w1+.08*(w2-.5)*mid+.25*smoothstep(.76,.82,w1*.55+w2*.45)*mid;'], { normal_fragment_maps: 'normal=normalize(normal+(viewMatrix*vec4((w2-.5)*.25*mid,0.,(w1-.5)*.25*mid,0.)).xyz);' }));
+const sea = new THREE.Mesh(new THREE.CircleGeometry(260, 64).rotateX(-Math.PI / 2), grounded(new THREE.MeshStandardMaterial({ color: '#9cc4d8', roughness: .3 }), ['', ''], ['', 'float w1=noise2(vW.xz*.35+uTime*.12),w2=noise2(vW.xz*1.3-uTime*.25);diffuseColor.rgb*=.93+.12*w1+.08*(w2-.5)*mid+.25*smoothstep(.76,.82,w1*.55+w2*.45)*mid;'], { normal_fragment_maps: 'normal=normalize(normal+(viewMatrix*vec4((w2-.5)*.25*mid,0.,(w1-.5)*.25*mid,0.)).xyz);', opaque_fragment: 'if(uSkyOn>.5){vec3 v=normalize(vViewPosition);float f=.04+.8*pow(1.-max(0.,dot(normal,v)),3.);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyBack(normal,v),f*.55);}' }));
 sea.position.y = -.35; sea.receiveShadow = true; sea.renderOrder = 3; scene.add(sea);
 const foam = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .5 })); foam.frustumCulled = false; scene.add(foam);
 function layFoam() { const p = [], ix = []; for (let i = 0; i <= 300; i++) { const a = i / 300 * Math.PI * 2, r = W.shore(a > Math.PI ? a - Math.PI * 2 : a); for (const k of [1.0, 1.075]) p.push(Math.cos(a) * r * k, -.3, Math.sin(a) * r * k); if (i < 300) { const b = i * 2; ix.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } } foam.geometry.dispose(); foam.geometry = new THREE.BufferGeometry(); foam.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); foam.geometry.setIndex(ix); }

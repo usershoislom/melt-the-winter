@@ -4,6 +4,7 @@ const LEAF = ['#e8641b', '#f7a11f', '#d63a1e', '#ffc93c', '#b8481a', '#f08326'],
 const { Vector3, Color, Matrix4, Euler, Quaternion } = THREE;
 const PAINT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78 }), GLOW = new THREE.MeshBasicMaterial({ vertexColors: true }), SKYPAINT = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
 const GREY = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, color: '#8ba0b2' }));
+const GREYLIT = STILLS({ color: '#8ba0b2' });
 const GHOST = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .38, depthWrite: false }));
 
 // One painted solid. s, r: size and rotation as [x,y,z].
