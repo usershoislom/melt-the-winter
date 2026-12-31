@@ -48,7 +48,7 @@ print('figures: sky', np.percentile(dim, [5, 50, 95]).round(2), 'sun', np.percen
 dim = np.where(dim < 1, .3 + .7 * dim ** 1.15, dim)        # toys have no black corners
 # Few steps and only the difference to the corner before: that packs much smaller.
 step = lambda a, n: (np.round(np.clip(a, 0, 1) * n) * (255 // n)).astype(np.uint8); lit = np.concatenate([np.diff(a, prepend=np.uint8(0)) for a in (step(see, 17), step(dim / MOST, 51))])
-parts = [webp(np.concatenate(sun, 1), 62), webp(np.concatenate(sky, 1), 86), Image.open(W / 'sky.png') and (W / 'sky.png').read_bytes(), lit.tobytes()]
+parts = [webp(np.concatenate(sun, 1), 48), webp(np.concatenate(sky, 1), 86), Image.open(W / 'sky.png') and (W / 'sky.png').read_bytes(), lit.tobytes()]
 b = io.BytesIO(); Image.open(W / 'sky.png').convert('RGB').save(b, 'WEBP', quality=88, method=6); parts[2] = b.getvalue()
 head = json.dumps({'sum': info['sum'], 'points': len(see), 'span': SPAN, 'most': MOST, 'sizes': [len(p) for p in parts]}).encode(); head += b' ' * (-len(head) % 4)
 to = ROOT / f"game/light/{info['isle']}.bin"; to.parent.mkdir(exist_ok=True); to.write_bytes(struct.pack('<I', len(head)) + head + b''.join(parts)); print(to.name, [len(p) // 1024 for p in parts], 'KB, packed', len(gzip.compress(to.read_bytes())) // 1024, 'KB')

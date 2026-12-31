@@ -18,7 +18,8 @@ vec3 bakedSky=vec3(1.),bakedGlow=vec3(0.);float bakedSun=1.;
 // Heights of the ground with what lies on it, tile by tile: the walls of the snow change while Pip works, so their shadow is found on the way to the sun.
 vec2 topUv(vec2 p){return vec2(p.x/${(WIDE * NI).toFixed(4)},p.y/${(ROW * NJ).toFixed(4)})+.5;}
 float topAt(vec2 p){return texture2D(uTop,topUv(p)).r*6.-1.;}
-float wallSun(vec3 p){const vec2 w=vec2(-.793,.61);float o=max(max(topAt(p.xz+w*.45)-.66,topAt(p.xz+w*.9)-1.32),max(topAt(p.xz+w*1.45)-2.12,topAt(p.xz+w*2.1)-3.08));return 1.-smoothstep(.02,.34,o-p.y);}
+float topOf(vec2 p){float j=floor(p.y/${ROW.toFixed(4)}+${(NJ / 2).toFixed(1)});return texelFetch(uTop,ivec2(int(floor(p.x/${WIDE.toFixed(4)}+${(NI / 2).toFixed(1)}+(mod(j,2.)>.5?-.25:.25))),int(j)),0).r*6.-1.;}
+float wallSun(vec3 p){const vec2 w=vec2(-.793,.61);float o=max(max(topOf(p.xz+w*.22)-.32,topOf(p.xz+w*.5)-.73),max(topOf(p.xz+w*.85)-1.24,topOf(p.xz+w*1.25)-1.83));return 1.-smoothstep(.0,.3,o-p.y);}
 float wallSky(vec3 p){return 1.-.34*smoothstep(.05,1.3,textureLod(uTop,topUv(p.xz),2.2).r*6.-1.-p.y);}
 vec3 skyBack(vec3 n,vec3 v){vec3 r=(vec4(reflect(-v,n),0.)*viewMatrix).xyz;vec3 c=texture2D(uSkyPic,vec2(atan(r.z,r.x)*.15915+.5,acos(clamp(r.y,0.,1.))*.3183)).rgb;return c*c*2.;}
 `;
