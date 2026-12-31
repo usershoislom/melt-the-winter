@@ -124,6 +124,8 @@ function step(dt) {
 }
 // Pip pushes into the snow with a full backpack: the backpack and the way home show why nothing melts.
 function nudgeHome() { toast(S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0', 0, T.full, 2000); $('toast').insertAdjacentHTML('beforeend', icon('arrow', 's') + icon('fire')); shake($('pack')); fox.no = 1; }
+// A foot has come down.
+function footfall(x, z, v) { }
 // What flies up while Pip works: water and steam from heat, powder from a fan, leaves, sand, star dust.
 let drip = 0;
 function shower(dt, how) {
@@ -175,8 +177,11 @@ function draw(dt) {
   fox.position.set(hero.x, hero.y + Math.sin(jump * Math.PI) * 1.9 * (hero.boost || 1), hero.z); fox.rotation.set(0, hero.a, 0); if (jump <= 0) hero.boost = 1;
   const run = clamp(hero.v / 5), ph = clock * (7 + S.boots * 1.6), blink = clock % 3.7 < .13, rest = roast > 0; sitting = mix(sitting, rest || play && PLAY[play.k].pose?.(play.m, play.t, play).sit ? 1 : 0, Math.min(1, dt * 6));
   if (rest) hero.a = d2(hero.a, Math.atan2(CAMP.x - hero.x, CAMP.z - hero.z), dt * 5); marsh.visible = rest; if (rest) { if (marsh.parent !== fox.hand) fox.hand.add(marsh); marsh.position.set(0, .1, .1); marsh.rotation.x = -.25 + Math.sin(clock * 2) * .08; }
-  if (fox.spin > 0) { fox.spin = Math.max(0, fox.spin - dt); fox.rotation.y += fox.spin * 9; } fox.lid.visible = blink; if (fox.no > 0) { fox.no = Math.max(0, fox.no - dt); fox.head.rotation.y = Math.sin(fox.no * 16) * .5 * fox.no; }
-  fox.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * .9 * run - 1.35 * sitting; }); fox.arms[0].rotation.x = -.15 + Math.sin(ph) * .7 * run; fox.body.position.y = Math.abs(Math.sin(ph)) * .13 * run + Math.sin(clock * 2.4) * .012 - .22 * sitting; fox.body.rotation.x = .1 * run; fox.tail.rotation.y = Math.sin(clock * 3 + ph * .3) * .35; fox.head.rotation.z = Math.sin(clock * 1.7) * .05; drawPlay(dt); drawHint();
+  if (fox.spin > 0) { fox.spin = Math.max(0, fox.spin - dt); fox.rotation.y += fox.spin * 9; } fox.lid.visible = blink; if (fox.no > 0) fox.no = Math.max(0, fox.no - dt);
+  // Walking, running, jumping and greeting come from gait.js; sitting by the fire and the toys of the playground have poses of their own.
+  hero.real = mix(hero.real || 0, Math.min(hero.v, Math.hypot(hero.x - (hero.px ?? hero.x), hero.z - (hero.pz ?? hero.z)) / Math.max(dt, .001)), Math.min(1, dt * 25)); hero.px = hero.x; hero.pz = hero.z;
+  if (!rest && sitting < .02 && !play) { const hop = fox.spin > 0 && jump <= 0 ? Math.min(.99, fox.spin / .55) : 0; if (hop) fox.position.y += Math.sin(hop * Math.PI) * .45; gait.walk(dt, { v: hero.real, jump: jump || hop, tool: true, act: fox.act || (fox.no > 0 ? 'no' : '') }); fox.act = ''; } else { gait.stiff();
+  fox.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * .9 * run - 1.35 * sitting; }); fox.arms[0].rotation.x = -.15 + Math.sin(ph) * .7 * run; fox.body.position.y = Math.abs(Math.sin(ph)) * .13 * run + Math.sin(clock * 2.4) * .012 - .22 * sitting; fox.body.rotation.x = .1 * run; fox.tail.rotation.y = Math.sin(clock * 3 + ph * .3) * .35; fox.head.rotation.z = Math.sin(clock * 1.7) * .05; } drawPlay(dt); if (!gait.on) gait.soften(dt); drawHint();
   // A tool that rests is dim.
   const awake = full() && !S.won ? .35 : 1; fox.hand.children.forEach(m => { if (m === marsh) return; m.visible = !rest && !play; if (m.flick) m.scale.set(m.flick * awake * (1 + meltGlow * .15), m.flick * awake * (1 + Math.sin(clock * 17) * .1 + meltGlow * .45), m.flick * awake * (1 + meltGlow * .15)); if (m.twirl) m.rotation.y = clock * 9 * awake; }); fox.hand.rotation.y = !W.w ? 0 : Math.sin(clock * 11) * .5 * meltGlow;
   // The fire grows with every load of this island, and flares up under a new one.
@@ -330,7 +335,7 @@ function tapAt(x, y) {
   if (sail3.on) return tapSea(x, y); const r = $('view').getBoundingClientRect(), far = (px, py, pz) => { v1.set(px, py, pz).project(camera); return Math.hypot((v1.x + 1) / 2 * r.width + r.left - x, (1 - v1.y) / 2 * r.height + r.top - y); }, list = [{ d: far(CAMP.x, ground(CAMP.x, CAMP.z) + .9, CAMP.z), f: () => toCamp() < 3.4 && cooks() ? openJob() : pokeFire() }];
   loot.filter(l => l.pet && l.free).forEach(l => list.push({ d: far(l.x, l.y + .7, l.z), f: () => greet(l) })); mates.forEach(m => list.push({ d: far(m.x, m.y + .6, m.z), f: () => { m.hop = 1; SOUND.voice(m.k, .8); } }));
   for (const k in decor) { const m = decor[k]; list.push({ d: far(m.position.x, m.position.y + 1, m.position.z) * .8, f: () => goPlay(k) }); }
-  if (elder) list.push({ d: far(elder.f.position.x, elder.f.position.y + 1.3, elder.f.position.z), f: () => { elder.hop = 1; SOUND.voice('elder', .8); } }); list.push({ d: far(hero.x, hero.y + 1, hero.z), f: () => { jump = jump || .55; SOUND.voice('pip', .8); } });
+  if (elder) list.push({ d: far(elder.f.position.x, elder.f.position.y + 1.3, elder.f.position.z), f: () => { elder.hop = 1; SOUND.voice('elder', .8); } }); list.push({ d: far(hero.x, hero.y + 1, hero.z), f: () => { fox.act = 'wave'; SOUND.voice('pip', .8); } });
   const best = list.sort((a, b) => a.d - b.d)[0]; if (best.d < 52) best.f();
 }
 function controls() {

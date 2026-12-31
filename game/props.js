@@ -58,7 +58,7 @@ const FINDS = ['mitten', 'star', 'shell', 'key', 'bell', 'horn', 'duck', 'acorn'
 function dress(fox, wear, boots) {
   fox.extra.clear(); fox.top.clear();
   for (const slot in wear) if (wear[slot]) { const k = wear[slot], onHead = ['head', 'face'].includes(slot) && k !== 'helmet'; (onHead ? fox.top : fox.extra).add(model('wear.' + k)); if (k === 'helmet') fox.extra.add(at3(glassy(new THREE.SphereGeometry(.74, 32, 22), '#cfeeff', .26), 0, 1.33, .02)); }
-  fox.shoes?.forEach(b => b.parent.remove(b)); fox.shoes = boots ? fox.legs.map(l => { const b = model('boot.' + (boots - 1)); l.add(b); return b; }) : [];
+  fox.shoes?.forEach(b => b.parent.remove(b)); fox.shoes = boots ? (fox.feet || fox.legs).map(l => { const b = model('boot.' + (boots - 1)); l.add(b); return b; }) : [];
 }
 
 // The last picture of every island, far behind Pip.

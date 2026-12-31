@@ -106,6 +106,7 @@ function setDecor(k) {
 }
 
 const fox = makeFox(); scene.add(fox); fox.scale.setScalar(1.16);
+const standOn = (x, z) => { const a = cellAt(x, z); return G[a] + Math.max(0, D[a] - .45) * .9; }, gait = GAIT(fox, standOn, (x, z, v) => footfall(x, z, v));
 const hero = { x: CAMP.x, z: CAMP.z + 2.4, y: 1, a: 0, v: 0 };
 function dressPip() { face3(); fox.become(S.hero); fox.hand.clear(); fox.pack.clear(); fox.hand.add(...makeTool(W.w, S.tool)); fox.pack.add(...makePack(W.w, S.pack)); dress(fox, S.wear, S.boots); fox.magnet?.removeFromParent(); fox.magnet = S.magnet ? at3(model('magnet.' + (S.magnet - 1)), -.03, -.37, .1) : null; if (S.magnet) fox.arms[0].add(fox.magnet); const back = ['cape', 'wings', 'hero'].includes(S.wear.back); fox.pack.position.z = back ? -.42 : -.34; }
 const marsh = model('marsh'); marsh.visible = false;
