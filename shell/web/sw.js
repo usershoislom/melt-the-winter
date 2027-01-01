@@ -19,6 +19,8 @@ async function file(e) {
 }
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url); if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Only the game itself opens from here: the page for parents (help.html) and everything beside it come from the internet.
+  if (e.request.mode === 'navigate' && !/\/(index\.html|home\.html)?$/.test(url.pathname.slice(new URL(self.registration.scope).pathname.length - 1))) return;
   e.respondWith(e.request.mode === 'navigate' ? page(url.pathname.endsWith('/home.html') ? 'home.html' : './') : file(e));
 });
 

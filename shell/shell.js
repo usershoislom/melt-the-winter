@@ -59,7 +59,8 @@
   shell.back = () => { const veil = document.getElementById('veil'), x = veil && !veil.hidden && veil.querySelector('.x'); if (!x) return false; x.click(); return true; };
 
   // Browser: works without the internet after the first visit, and asks not to have progress cleaned up.
-  if (shell.place === 'web' && /^https?:$/.test(location.protocol)) {
+  // A copy that support looks at (game/link.js) keeps nothing.
+  if (shell.place === 'web' && /^https?:$/.test(location.protocol) && !window.name.startsWith('melt-copy:')) {
     if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('shell: offline', e)));
     // The game tells when it runs and nothing more is needed at once: then the rest is saved, one file after another.
     shell.offline = keep => navigator.serviceWorker?.ready.then(r => r.active.postMessage(keep)).catch(() => {});

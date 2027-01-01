@@ -37,6 +37,7 @@ function drawSetup(stay) {
     reward: () => `<h2>${T.sReward}</h2><p>${T.sRewardNote}</p>${rewardBox(WZ.s, 6)}${next}`,
     pin: () => `<h2>${T.sPin}</h2><p>${T.sPinNote}</p>${keys(T.sPinLater)}`,
     code: () => `<h2>${T.codeFor(esc(kidName(WZ.k)))}</h2><p>${T.codeNote}</p>${keys(T.codeLater)}`,
+    help: HELP.step,
     where: () => `${wherePage()}${WZ.from === 'first' ? `<button class="soft" data-act="wKid">${icon('plus')}${T.sAnother}</button>` : ''}<div class="goon"><button class="big" data-act="wNext">${WZ.from === 'area' ? icon('ok') : icon('play') + T.sGive}</button></div>`
   };
   sheet(`<div class="setupbar"><div class="steps3" role="img" aria-label="${WZ.at + 1} / ${n}">${WZ.steps.map((_, i) => `<i class="${i < WZ.at ? 'was' : i === WZ.at ? 'on' : ''}"></i>`).join('')}</div>${what === 'lang' ? '' : `<span>${icon('people')}${T.sBy}</span>`}</div>${page[what]()}`, 'setup', true);
@@ -48,7 +49,7 @@ const stepsOf = k => [['kid', k], ['tasks', k], ['time', k], ['reward', k]], cod
 // The very first start.
 function welcome() {
   const k = kid(); if (!k.name) k.name = nick(); if (k.anew === undefined) { k.anew = 1; S.limit = 60; S.goal = 10; }
-  setup([['lang'], ...stepsOf(k), ['pin'], ['where']], () => { F.hi = F.set = F.offered = 1; saveF(); save(); handOver(); }, 'first');
+  setup([['lang'], ...stepsOf(k), ['pin'], ...HELP.steps(), ['where']], () => { F.hi = F.set = F.offered = 1; saveF(); save(); handOver(); }, 'first');
 }
 // The child's turn: with one child at once the heroes, with more the door, where each finds the own picture.
 function handOver() { if (F.kids.length > 1) return door(); shut = false; kid().anew ? heroStep(kid()) : close(); }
@@ -59,7 +60,7 @@ function anotherKid(then) {
   setup(stepsOf(k), () => setup(codeless(), then, 'area'), 'area');
 }
 // Families that played before: the same windows for every child, with what is set now already chosen. Nothing of the progress changes.
-function setupAll(then) { setup([...F.kids.flatMap(stepsOf), ...(F.kids.length > 1 ? codeless() : []), ...(F.pin ? [] : [['pin']]), ['where']], () => { F.set = F.offered = 1; saveF(); then(); }, 'old'); }
+function setupAll(then) { setup([...F.kids.flatMap(stepsOf), ...(F.kids.length > 1 ? codeless() : []), ...(F.pin ? [] : [['pin']]), ...HELP.steps(), ['where']], () => { F.set = F.offered = 1; saveF(); then(); }, 'old'); }
 const newCard = () => `<div class="newcard">${icon('people')}<div><b>${T.newT}</b><p>${T.newN}</p></div><button class="soft" data-act="setAll">${T.newGo}</button></div>`;
 function offerSetup() { sheet(`<div class="happy">${icon('people', 'huge')}<h2 style="margin:0">${T.newT}</h2><p>${T.newN}</p></div><button class="big" data-act="setAll">${T.newGo}${icon('arrow')}</button><button class="soft" data-act="setLater">${T.later}</button>`, '', true); }
 

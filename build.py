@@ -12,8 +12,14 @@ WEB, ANDROID, IOS = ROOT / 'web', ROOT / 'android/app/src/main/assets/game', ROO
 SKIP = {'README.md', 'SOUNDS.md'}
 PAGES = ('index.html', 'home.html')   # the game, and Pip's own island with the house
 
-# The page may load and ask only its own files: nothing of the family can be sent anywhere, whatever gets into the page.
-GUARD = '''<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+# The number people see, and the address of the support server: empty while there is none (game/link.js).
+VER = re.search(r"versionName = '([^']+)'", (ROOT / 'android/app/build.gradle').read_text('utf-8'))[1]
+SERVER = re.search(r"const SERVER = '([^']*)'", (GAME / 'link.js').read_text('utf-8'))[1]
+HOST = re.match(r'https://[\w.-]+', SERVER)
+ASK = f" connect-src 'self' data: blob: {HOST[0]};" if HOST else ''
+# The page may load and ask only its own files, and the support server when there is one: nothing of the family can be sent anywhere else,
+# whatever gets into the page.
+GUARD = '''<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none';''' + ASK + ''' frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 '''
 WEB_HEAD = GUARD + '''<meta name="theme-color" content="#b9d3e6">
@@ -40,8 +46,11 @@ def game_files():
     for p in files:
         if p.suffix in ('.js', '.html', '.css') and p.name not in ('three.global.js', 'unpack.js', 'gunzip.js'):
             for url in re.findall(r'''["'(](https?://[^"')\s]+)''', p.read_text('utf-8')):
-                if not url.startswith('http://www.w3.org/'):
+                if not url.startswith('http://www.w3.org/') and not (SERVER and url == SERVER and p.name == 'link.js'):
                     problems.append(f'{p.name} uses an outside address: {url}')
+    # Nobody is asked for data before the notice says who asks (shell/web/owner.js).
+    if SERVER and (not HOST or re.search(r": ''", (SHELL / 'web/owner.js').read_text('utf-8'))):
+        problems.append('link.js has a SERVER, but its address is not https or shell/web/owner.js does not name the owner yet')
     if problems:
         sys.exit('Not built:\n  ' + '\n  '.join(problems))
     return files, pages
@@ -77,7 +86,7 @@ def bundle(pages):
     css = re.sub(r'url\((fonts/[^)]+)\)', lambda m: f'url({add(m[1], (GAME / m[1]).read_bytes())})', (GAME / 'font.css').read_text('utf-8'))
     done = {}
     for page, html in pages.items():
-        scripts = [n for n in re.findall(r'<script src="([^"]+)"></script>\n', html) if n not in ('three.global.js', 'load.js')]
+        scripts = [n for n in re.findall(r'<script src="([^"]+)"></script>\n', html) if n not in ('three.global.js', 'load.js', 'link.js')]
         key = page.replace('.html', '.bin')
         # The page itself holds only the styles of the loading sign; all the others come packed, together with the code.
         styles = shrink(re.search(r'<style>(.*?)</style>', html, re.S)[1], 'css').strip()
@@ -86,10 +95,10 @@ def bundle(pages):
         add(key, code(look + shrink('\n'.join((GAME / n).read_text('utf-8') for n in scripts))))
         html = re.sub(r'<script src="[^"]+"></script>\n|<script>window\.MELT_HOME[^<]*</script>\n|<link rel="stylesheet"[^>]*>\n', '', html)
         done[page] = re.sub(r'<style>(.*?)</style>', lambda m: '<style>' + shrink(first, 'css').strip() + '</style>', html, flags=re.S), key
-    start = shrink((GAME / 'load.js').read_text('utf-8')); own = [k for _, k in done.values()]
+    start = shrink((GAME / 'link.js').read_text('utf-8')) + '\n' + shrink((GAME / 'load.js').read_text('utf-8')); own = [k for _, k in done.values()]
     version = hashlib.sha256(json.dumps(table).encode() + start.encode() + ''.join(h for h, _ in done.values()).encode()).hexdigest()[:12]
     for page, (html, key) in done.items():
-        melt = {'version': version, 'home': page == 'home.html', 'code': ['three.bin', key], 'files': {k: v for k, v in table.items() if k not in own or k == key}}
+        melt = {'version': version, 'ver': VER, 'home': page == 'home.html', 'code': ['three.bin', key], 'files': {k: v for k, v in table.items() if k not in own or k == key}}
         done[page] = html, melt, f'<style>{css.strip()}</style>\n', start
     return out, done, version
 
@@ -116,6 +125,10 @@ def main():
     lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png'], 'pages': ['./', 'home.html']})
     for p in [*extra, SHELL / 'web/sw.js']:
         shutil.copyfile(p, WEB / p.name)
+    # The page for parents exists together with the support server; the admin page is laid beside the game too, and is of no use without signing in.
+    if SERVER:
+        for n in ('help.html', 'help-page.js', 'help-text.js', 'owner.js'):
+            (WEB / n).write_text((SHELL / 'web' / n).read_text('utf-8').replace('%SERVER%', HOST[0] if n == 'help.html' else SERVER), 'utf-8', newline='\n')
     print(f'Built version {version}: web/, Android and iOS ({len(files)} game files in {len(out)}, {sum(map(len, out.values())) / 1e6:.1f} MB{"" if esbuild() else ", code not shrunk"})')
 
 

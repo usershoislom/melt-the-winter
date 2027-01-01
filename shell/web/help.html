@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src %SERVER%; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Melt the Winter: help for parents</title>
+<style>
+:root{--ink:#14324a;--paper:#fffaf0;--line:#e2d3b1;--green:#2f8a3c}
+*{box-sizing:border-box}body{margin:0;background:#b9d3e6;color:var(--ink);font:18px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;background:var(--paper);min-height:100vh;padding:24px max(20px,env(safe-area-inset-left)) 48px}
+h1{font-size:28px;line-height:1.2;margin:16px 0}h2{font-size:21px;margin:28px 0 8px}ul{padding-left:22px}li{margin:6px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px}nav button{background:none;color:var(--ink);text-decoration:underline;min-height:44px;padding:0 10px;width:auto;margin:0;font-weight:400}nav button[aria-pressed=true]{font-weight:700;text-decoration:none}
+button{font:inherit;font-weight:700;border:0;border-radius:16px;min-height:52px;padding:8px 20px;background:var(--green);color:#fff;cursor:pointer;margin:12px 0 0;width:100%}
+button.calm{background:#f1e6cd;color:var(--ink)}button.warn{background:#ffe0d6;color:#8f2415}button:disabled{opacity:.5}button:focus-visible{outline:3px solid #14324a;outline-offset:2px}
+.box{border:3px solid var(--line);border-radius:18px;padding:16px 18px;margin:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:50vh;overflow:auto;background:#fff;border-radius:12px;padding:12px}
+</style>
+</head>
+<body>
+<main><nav id="langs"></nav><div id="task" aria-live="polite"></div><article id="policy"></article></main>
+<script src="owner.js"></script>
+<script src="help-text.js"></script>
+<script src="help-page.js"></script>
+</body>
+</html>

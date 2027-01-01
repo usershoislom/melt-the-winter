@@ -364,7 +364,7 @@ async function warmUp() {
   try { if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 9000))]); else renderer.compile(scene, camera); } catch { /* it is prepared while playing */ }
   requestAnimationFrame(t => {
     before = t; draw(.016); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); scene.remove(spare); document.querySelector('#fade .bar')?.remove();   // waits for the first picture
-    requestAnimationFrame(n => { before = n; frame(n); settled = n + 2500; if (sail3.on) unveil(); else $('fade').classList.remove('on'); bringRest(); });
+    requestAnimationFrame(n => { before = n; frame(n); settled = n + 2500; LINK.running(); if (sail3.on) unveil(); else $('fade').classList.remove('on'); bringRest(); });
   });
 }
 function boot() {
@@ -385,4 +385,4 @@ function bringRest() {
   NET.later([sounds[0], () => MODELS.with([packs[0]]), ...sounds.slice(1), ...packs.slice(1).map(p => () => MODELS.with([p]))]);
 }
 // The page shows the loading sign (load.js) until the figures for the first picture are there.
-NET.ready.then(() => MODELS.with(NET.packs)).then(() => requestAnimationFrame(() => setTimeout(boot, 0)));
+Promise.all([NET.ready, LINK.ready]).then(() => MODELS.with(NET.packs)).then(() => requestAnimationFrame(() => setTimeout(boot, 0)));

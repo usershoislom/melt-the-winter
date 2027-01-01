@@ -38,7 +38,7 @@ export function server({ sql, env, now = () => Date.now() }) {
   }
   async function token(family, kind, days) { const t = newKey(); await sql`insert into melt.token (hash, family, kind, till) values (${await sha(t)}, ${family}, ${kind}, now() + ${days} * interval '1 day')`; return t; }
   async function byToken(t, kinds) { const [r] = await sql`select t.hash, t.kind, f.* from melt.token t join melt.family f on f.id = t.family where t.hash = ${await sha(text(t, 100, true))} and t.till > now()`; if (!r || !kinds.includes(r.kind)) stop(404, 'link'); return r; }
-  const post = (f, what, data, later = 0) => { const m = mail(what, f.lang, data); return say(m.body, 'mail', { to_: f.email, title: m.title, family: f.id, due: new Date(now() + later * 1000) }); };
+  const post = (f, what, data, later = 0) => { const m = mail(what, f.lang, { policy: `${site}/help.html#${f.lang}`, ...data }); return say(m.body, 'mail', { to_: f.email, title: m.title, family: f.id, due: new Date(now() + later * 1000) }); };
 
   const game = {
     // A parent says yes in the game. Nothing of the child is taken until the link in the e-mail is opened.
