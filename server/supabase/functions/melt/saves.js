@@ -32,11 +32,12 @@ export function changes(a, b) {
 // Progress went backwards without the child having done it: worth keeping the earlier save.
 export const dropped = (a, b) => !!a?.v && (wonIsles(b).length < wonIsles(a).length || (b.open || 0) < (a.open || 0) || (b.jobs || 0) < (a.jobs || 0));
 
+const HEROES = ['fox', 'bunny', 'cat', 'bear', 'panda', 'dino'];   // as in game/art.js
 // What looks wrong in a save. The names are explained in the admin page.
 export function inspect(s) {
   const out = []; if (!s?.v) return out; const int = (v, top) => Number.isInteger(v ?? 0) && (v ?? 0) >= 0 && (v ?? 0) <= top;
   if (!Number.isFinite(s.coins) || s.coins < 0) out.push('coins'); else if (s.coins > 20000) out.push('rich');
-  if (!int(s.isle, ISLES - 1) || !int(s.open, ISLES - 1) || (s.isle || 0) > (s.open || 0) || Object.keys(TOP).some(k => !int(s[k], TOP[k]))) out.push('broken');
+  if (!int(s.isle, ISLES - 1) || !int(s.open, ISLES - 1) || (s.isle || 0) > (s.open || 0) || Object.keys(TOP).some(k => !int(s[k], TOP[k])) || !HEROES.includes(s.hero || 'fox')) out.push('broken');
   if (!s.won && (s.time || 0) > 5400) out.push('stuck');
   if (Object.values(s.sk || {}).some(k => k && !k.done && k.solved >= 10 && k.first / k.solved < .4)) out.push('hard');
   return out;
