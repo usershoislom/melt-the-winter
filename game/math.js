@@ -8,19 +8,17 @@
 //   pattern, odd, shadow   pictures, the answer is the place in opts
 //   pairs  cards that lie face down
 //   scales pictures of a balance, ans is a number
-// The tasks that are said aloud are in voice-tasks.js.
 const SKILL_SETS = {
   math: ['add10', 'add20', 'sub20', 'add100', 'sub100', 'groups', 'times', 'divide', 'chain'],
   number: ['compare', 'row', 'clock', 'letter'],
-  logic: ['pattern', 'odd', 'shadow', 'pairs', 'scales'],
-  voice: ['sayName', 'sayCount', 'sayNum', 'sayLetter', 'sayAbc', 'sayMath', 'sayRead']
+  logic: ['pattern', 'odd', 'shadow', 'pairs', 'scales']
 };
-const SKILLS = Object.values(SKILL_SETS).flat(), LOGIC = SKILL_SETS.logic, ALOUD = SKILL_SETS.voice;
-// Every part of every island trains one skill. Our own choice follows this ladder: a child starts at the step for the age,
-// five skills take turns on one island, and the next islands go on a little higher. Grown-ups can change any part.
-// When they turned voice on, one part in four is a task that is said aloud.
-const LADDER = ['add10', 'pattern', 'compare', 'odd', 'letter', 'shadow', 'add20', 'row', 'sub20', 'pairs', 'groups', 'scales', 'add100', 'clock', 'times', 'sub100', 'chain', 'divide'], AGESTEP = { 4: 0, 5: 0, 6: 0, 7: 5, 8: 8, 9: 11, 10: 13 };
-function planFor(age, isle, parts, voice) { const from = Math.min(LADDER.length - 5, (AGESTEP[age] ?? 5) + Math.floor(isle * .55)), five = LADDER.slice(from, from + 5), first = five.findIndex(k => !LOGIC.includes(k)); return Array.from({ length: parts }, (_, i) => voice && i % 4 === 1 ? ALOUD[(Math.max(0, (AGESTEP[age] ?? 5) >> 2) + isle + (i >> 2)) % ALOUD.length] : five[(first + i) % 5]); }
+const SKILLS = Object.values(SKILL_SETS).flat(), LOGIC = SKILL_SETS.logic;
+// What a child practises now is a short list: the grown-ups' choice, or ours. Ours follows this ladder: it starts at the step for the age,
+// takes three skills, and when one of them is learned the next one comes in its place.
+const LADDER = ['shadow', 'odd', 'pattern', 'add10', 'letter', 'compare', 'add20', 'pairs', 'sub20', 'row', 'clock', 'groups', 'add100', 'scales', 'times', 'sub100', 'chain', 'divide'], AGESTEP = { 4: 0, 5: 2, 6: 3, 7: 6, 8: 10, 9: 13, 10: 15 }, MOST = 5;
+function advised(age, sk = {}) { const at = AGESTEP[age] ?? 6, list = [...LADDER.slice(at), ...LADDER.slice(0, at).reverse()].filter(k => !sk?.[k]?.done).slice(0, 3); return list.length ? list : LADDER.slice(-3); }
+const focusOf = (s, age) => { const own = (s.focus || []).filter(k => MAKE[k]); return own.length ? own : advised(age, s.sk); };
 const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const pick = list => list[rnd(0, list.length - 1)];
 const shuffle = list => { const l = list.slice(); for (let i = l.length - 1; i > 0; i--) { const j = rnd(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };
@@ -110,7 +108,7 @@ const need = (a, b) => ({ kind: 'sum', parts: [a, '+', null, '=', a + b], ans: b
 
 // One line that names a task: for the report, and to know it again.
 function signs(t) {
-  return t.kind === 'sum' ? t.parts.map(p => p ?? '?').join(' ').replace(/ = \?$/, '') : t.kind === 'sign' ? `${t.a} ? ${t.b}` : t.kind === 'row' ? t.list.map((n, i) => i === t.hole ? '?' : n).join(', ') : t.kind === 'clock' ? t.ans : t.kind === 'letter' ? t.ans + ' ' + t.who : t.v !== undefined ? t.k + ' ' + t.v + (t.what || '') : t.kind + ' ' + (t.list || t.opts || t.cards || t.rows?.flat(3) || []).join(' ');
+  return t.kind === 'sum' ? t.parts.map(p => p ?? '?').join(' ').replace(/ = \?$/, '') : t.kind === 'sign' ? `${t.a} ? ${t.b}` : t.kind === 'row' ? t.list.map((n, i) => i === t.hole ? '?' : n).join(', ') : t.kind === 'clock' ? t.ans : t.kind === 'letter' ? t.ans + ' ' + t.who : t.kind + ' ' + (t.list || t.opts || t.cards || t.rows?.flat(3) || []).join(' ');
 }
 const NUMBERS = new Set(['sum', 'sign', 'row', 'clock', 'scales']);   // tasks that can be asked again in the report as text
 function makeTask(k, lv, lang = 'en', names = {}) { return { k, lv, good: shuffle(GOODS).slice(0, 2), ...MAKE[k](lv, lang, names) }; }
@@ -118,7 +116,7 @@ const newSkill = () => ({ lv: 1, up: 0, down: 0, last: [], planks: 0, done: 0, s
 
 // A missed task returns after at least three other ones.
 function nextTask(S, k, names) {
-  const s = S.sk[k] ||= newSkill(), due = S.miss.find(m => m.k === k && m.t && (m.t.lang || S.lang) === S.lang && S.n - m.at >= 3);
+  const s = S.sk[k] ||= newSkill(), due = S.miss.find(m => m.k === k && m.t && S.n - m.at >= 3);
   if (due) return due.t;
   let t, tries = 0;
   do t = makeTask(k, s.lv, S.lang, names); while (tries++ < 20 && S.prev && S.prev === signs(t));

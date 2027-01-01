@@ -44,7 +44,7 @@ const SHOW = {
     const op = t.parts[1], [g, h] = t.good, sharing = op === '÷', times = op === '×', eq = t.parts.map((p, i) => p === null ? hole() : typeof p === 'string' ? sign(p) : times && !i || sharing && i === 2 ? `<b class="num">${p}</b>` : tile(sharing || times ? g : t.parts.length > 5 && i === 4 ? g : g, p)).join('');
     // Equal groups: as many packs as the first number says. Sharing: as many friends as the second one says.
     const above = times && t.parts[0] <= 10 ? `<div class="packs">${Array.from({ length: t.parts[0] }, () => tile(g, t.parts[2], 'tiny')).join('')}</div>` : sharing ? `<div class="packs">${Array.from({ length: t.parts[2] }, (_, i) => pic(KINDS.animals[(i + h.length) % 8], 'mini')).join('')}</div>` : '';
-    return above + `<div class="eq${t.parts.length > 5 ? ' long' : ''}">${eq}</div><div id="help"></div>${t.aloud ? VOICEBOX(KEYPAD()) : KEYPAD()}`;
+    return above + `<div class="eq${t.parts.length > 5 ? ' long' : ''}">${eq}</div><div id="help"></div>${KEYPAD()}`;
   },
   sign: t => `<div class="eq">${tile(t.good[0], t.a)}<output id="ans" class="hole">?</output>${tile(t.good[0], t.b)}</div><div id="help"></div>${choice(t.opts, o => `<b>${o.replace('<', '&lt;')}</b>`, 'big3')}`,
   row: t => `<div class="wagons">${pic('decor.train', 'engine')}${t.list.map((n, i) => i === t.hole ? hole() : `<b class="wagon">${n}</b>`).join('')}</div><div id="help"></div>${KEYPAD()}`,
@@ -68,17 +68,21 @@ const DEMO = (() => {
     pairs: svg(220, 66, box(40, star(40, '#ffc02e')) + box(180, star(180, '#ffc02e')) + `<path d="M66 24h88" stroke="${'#6cc65a'}" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round"/>` + hand(180), 'demo')
   };
 })();
-// What a part of an island trains: the grown-ups' choice, or ours.
-const plansOf = (isle, voice = VOICE.on()) => planFor(kid().age, isle, ISLES[isle].n, voice);
-const skillOf = (isle, part) => { const own = S.plan[isle]?.[part]; return own && (VOICE.on() || !ALOUD.includes(own)) ? own : plansOf(isle)[part]; }, planOf = isle => ISLES[isle].spots.map((_, k) => skillOf(isle, k));
+// What comes now: the skills of the child take turns. A part of an island can have a task of its own, chosen by the grown-ups (S.plan).
+const nowSkills = () => focusOf(S, kid().age), planned = (isle, part) => { const own = S.plan[isle]?.[part]; return MAKE[own] ? own : ''; };
+const skillOf = (isle, part) => planned(isle, part) || nowSkills()[(S.jobs + (S.puzzles || 0)) % nowSkills().length], planOf = isle => [...new Set([...nowSkills(), ...ISLES[isle].spots.map((_, k) => planned(isle, k)).filter(Boolean)])];
+// A locked chest asks for a puzzle with pictures when the child practises some, and else for the next task in turn.
+const chestSkill = () => { const own = nowSkills().filter(k => LOGIC.includes(k)); return own.length ? own[(S.puzzles || 0) % own.length] : skillOf(-1, 0); };
 // The task at the campfire belongs to the part of the island where most of this load comes from.
 const loadPart = () => +(Object.entries(S.by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
 // chest: the locked chest this puzzle opens. elder: tasks from the grown-up fox, one after another; done counts them.
 function openJob({ chest, elder: lesson, done = 0 } = {}) {
-  const part = lesson ? S.jobs % spots.length : loadPart(), k = chest ? LOGIC[(S.puzzles || 0) % LOGIC.length] : skillOf(S.isle, S.jobs ? part : 0), t = nextTask(S, k, T.pets), n = chest ? chestPay(true) : lesson ? elderPay() : worth();
+  const part = lesson ? S.jobs % spots.length : loadPart(), k = chest ? chestSkill() : skillOf(S.isle, part), t = nextTask(S, k, T.pets), n = chest ? chestPay(true) : lesson ? elderPay() : worth();
   job = { t, chest, elder: lesson, done, v: '', bad: 0, at: Date.now(), open: [], found: 0, tries: 0 };
   const demo = DEMO[t.kind] && (t.kind === 'odd' || (S.sk[k]?.solved || 0) < 3) ? DEMO[t.kind] : '';
-  sheet(`<div class="top">${lesson ? pic('elder', 'mini') : icon(chest ? 'lock' : 'fire')}${lesson || chest ? '' : `<span class="part" style="--c:${SIGNS[part][1]}">${icon(SIGNS[part][0])}</span>`}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span>${lesson && done ? `<span class="pill run bump">${icon('ok')}${done}</span>` : ''}${VOICE.on() && KEYED.includes(t.kind) && !t.aloud ? MIC('small') : ''}</div><div class="task k-${t.kind}">${demo}${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job' + (lesson ? ' lesson' : '')); if (t.lang) startVoice();
+  // How many tasks of the day are done stands beside the coins: the child sees how far it is, in every task.
+  const aim = S.goal ? `<span class="pill aim${done ? ' bump' : ''}${S.day.jobs >= S.goal ? ' full' : ''}" role="img" aria-label="${T.solvedOf(S.day.jobs, S.goal)}">${icon(S.day.jobs >= S.goal ? 'ok' : 'learn')}${S.day.jobs}/${S.goal}</span>` : lesson && done ? `<span class="pill aim bump">${icon('ok')}${done}</span>` : '';
+  sheet(`<div class="top">${lesson ? pic('elder', 'mini') : icon(chest ? 'lock' : 'fire')}${icon('arrow')}<span class="pill">${icon('coin')}${n}</span>${aim}</div><div class="task k-${t.kind}">${demo}${SHOW[t.kind](t)}</div><p class="sr" id="msg" aria-live="polite"></p>`, 'job' + (lesson ? ' lesson' : ''));
   $('sheet').setAttribute('aria-label', chest ? T.locked : t.kind === 'odd' ? T.skills.odd : T.task);
 }
 function key(n) { if (!job || job.v === undefined || job.hold || !$('ok')) return; job.v = n === '' ? job.v.slice(0, -1) : job.v.length < 3 ? String(+(job.v + n)) : job.v; $('ans').textContent = job.v || '?'; $('ans').classList.remove('hint'); $('ok').disabled = !job.v; }

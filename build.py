@@ -95,7 +95,6 @@ def lay(target, out, pages, head, keep=None):
         shutil.rmtree(target)
     for name, data in out.items():
         path = target / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(data)
-    shutil.copytree(GAME / 'voice', target / 'voice')
     shell = shrink((SHELL / 'shell.js').read_text('utf-8'))
     for name, (html, melt, css, start) in pages.items():
         table = json.dumps({**melt, **({'keep': keep} if keep else {})}, separators=(',', ':'))
@@ -110,8 +109,7 @@ def main():
     lay(ANDROID, out, pages, '')
     lay(IOS, out, pages, '')
     extra = [SHELL / 'web/manifest.webmanifest', *sorted((SHELL / 'icons').glob('icon-*.png'))]
-    # The speech files are large and only some families want them: the game brings the one it needs when a grown-up turns voice on.
-    lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png', 'voice/worker.js'], 'pages': ['./', 'home.html']})
+    lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png'], 'pages': ['./', 'home.html']})
     for p in [*extra, SHELL / 'web/sw.js']:
         shutil.copyfile(p, WEB / p.name)
     print(f'Built version {version}: web/, Android and iOS ({len(files)} game files in {len(out)}, {sum(map(len, out.values())) / 1e6:.1f} MB{"" if esbuild() else ", code not shrunk"})')

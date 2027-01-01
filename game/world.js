@@ -3,10 +3,10 @@
 const TOOL = [[1.3, 3.2], [1.65, 3.4], [2.05, 3.7], [2.55, 4.1], [3.2, 4.8]], TANK = [60, 105, 175, 265, 390], BOOTS = [6.3, 7.6, 9, 10.9];
 // MAGNET: how far coins come from by themselves, and how far they come even from under the snow.
 const MAGNET = [[1.35, 0], [4.5, 2.6], [7, 4], [10, 5.5]];
-const OWN = 30, MASTER = 40, FEVER = 14, SETPRIZE = 60, FIRSTLOAD = 20, ZONEPRIZE = 10, WISHPRIZE = 5, CHESTPRIZE = 8;
+const OWN = 30, MASTER = 40, FEVER = 14, SETPRIZE = 60, FIRSTLOAD = 20, ZONEPRIZE = 10, CHESTPRIZE = 8, DAYPRIZE = 20;
 // What belongs to one island; everything else in the state goes with Pip.
 const freshIsle = () => ({ fill: 0, by: {}, house: 0, mill: 0, light: 0, found: [], got: [], coin: [], decor: {}, heat: 0, time: 0, work: 0, won: 0, half: 0, snow: '', x: null, z: null, clean: [], redo: 0, last: 0 });
-const fresh = () => ({ v: 2, lay: 3, fold: false, isle: 0, open: 0, boat: 0, saves: [], sets: [], tool: 0, pack: 0, mates: {}, coins: 0, met: [], finds: {}, closet: [], wear: {}, hero: 'fox', quest: null, asked: 0, boots: 0, magnet: 0, jobs: 0, puzzles: 0, caught: 0, tut: 0, zoom: 1, plan: [], own: [], reward: '', limit: 60, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, ...freshIsle() });
+const fresh = () => ({ v: 2, lay: 3, fold: false, isle: 0, open: 0, boat: 0, saves: [], sets: [], tool: 0, pack: 0, mates: {}, coins: 0, met: [], finds: {}, closet: [], wear: {}, hero: 'fox', boots: 0, magnet: 0, jobs: 0, puzzles: 0, caught: 0, tut: 0, zoom: 1, plan: [], focus: [], goal: 0, owed: [], own: [], reward: '', limit: 60, day: { d: '', s: 0, extra: 0, jobs: 0, coins: 0 }, days: [], n: 0, prev: null, miss: [], log: [], sk: {}, ...freshIsle() });
 const cap = () => S.tut < 3 ? FIRSTLOAD : TANK[S.pack], full = () => S.fill >= cap();
 const SKY = [0, 0].map(() => new Color()), SEA = [0, 0].map(() => new Color()), WARM = [0, 0].map(() => new Color());
 const LEAVES = LEAF.map(c => new Color(c));

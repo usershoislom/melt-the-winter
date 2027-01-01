@@ -125,7 +125,7 @@ function moveGuest(dt) {
     guest = { x, z, a: 0, t: 26, m: group(model(W.looks.guest)) }; world.add(guest.m); toast(W.looks.guest, 0, T.guest, 4000); SOUND.play('surprise'); return;
   }
   guest.t -= dt; const dx = guest.x - hero.x, dz = guest.z - hero.z, d = Math.hypot(dx, dz) || 1;
-  if (d < 1.9) { const n = 10; earn(n); S.caught++; meet('g' + W.w); did('guest'); buzz(30); toast(W.looks.guest, n, T.caught(n)); SOUND.play('chest'); burst(guest.x, guest.z, [C.white, C.red, C.sun], 46, 1.2); fly(guest, 10); }
+  if (d < 1.9) { const n = 10; earn(n); S.caught++; meet('g' + W.w); buzz(30); toast(W.looks.guest, n, T.caught(n)); SOUND.play('chest'); burst(guest.x, guest.z, [C.white, C.red, C.sun], 46, 1.2); fly(guest, 10); }
   if (d < 1.9 || guest.t <= 0) { world.remove(guest.m); guest = null; guestIn = 120 + Math.random() * 60; hud(); return; }
   // It runs from Pip a little slower than Pip can run, and turns back from the shore.
   if (d < 11) { const r = Math.hypot(guest.x, guest.z), edge = smooth((r / shore(guest.x, guest.z) - .6) * 5) * 1.6; let ux = dx / d - guest.x / (r || 1) * edge + Math.sin(clock * 1.3) * .5, uz = dz / d - guest.z / (r || 1) * edge + Math.cos(clock * 1.1) * .5; for (const b of bumps) { const bx = guest.x - b.x, bz = guest.z - b.z, q = Math.hypot(bx, bz); if (q < b.r + 1.3) { ux += bx / q * 2; uz += bz / q * 2; } } const u = Math.hypot(ux, uz) || 1, v = BOOTS[S.boots] * (guest.t > 14 ? .52 : .32); guest.x += ux / u * v * dt; guest.z += uz / u * v * dt; guest.a = Math.atan2(ux, uz); }

@@ -14,7 +14,6 @@
   <key>LSRequiresIPhoneOS</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.educational-games</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
-  <key>NSMicrophoneUsageDescription</key><string>For tasks your child answers aloud. Speech is understood on this device and never kept or sent.</string>
   <key>NSCameraUsageDescription</key><string>To take a photo of your child for the board of honor. It stays on this device.</string>
   <key>UILaunchScreen</key><dict><key>UIColorName</key><string>Snow</string></dict>
   <key>UIStatusBarHidden</key><true/>

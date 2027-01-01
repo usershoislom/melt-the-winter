@@ -22,7 +22,7 @@ const ICON = (() => {
     pack: fill('M11 8a5 5 0 0 1 10 0h-3a2 2 0 0 0-4 0z', '#a9331f') + fill('M7 12a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v14a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z', R) + fill('M10 18h12v8H10z', '#ff8a6b') + stroke('M14 20h4', '#a9331f', 2.2),
     fire: fill('M16 2c2 6 9 9 9 16a9 9 0 0 1-18 0c0-4 3-7 4-10 1 2 2 3 3 3 2-3 1-6 2-9z', '#ff8a1f') + fill('M16 15c1 3 4 4 4 7.500a4 4 0 0 1-8 0c0-2 1-3 2-4.500 1 1 2 0 2-3z', '#ffe27a'),
     hand: `<path d="M12 15V5.500a2.500 2.500 0 0 1 5 0V13l7 1.500q3 .8 2.600 4L25.500 26q-.6 4-4.500 4h-5q-2.500 0-4-2l-6.500-8q-1.300-2 .5-3.200T9 17l3 2.500z" fill="${W}" stroke="${I}" stroke-width="2.200" stroke-linejoin="round"/>`,
-    mic: `<rect x="11" y="2" width="10" height="17" rx="5" fill="currentColor"/>` + stroke('M6.500 14v1.500a9.500 9.500 0 0 0 19 0V14M16 25v4.500M11 29.500h10', 'currentColor', 3), ear: stroke('M9 13a7.500 7.500 0 0 1 15 0c0 6-5 6-5 11a4 4 0 0 1-7.500 1.500M13 13.500a3.500 3.500 0 0 1 7 0c0 2.500-2.500 3-3 5', '#8a5a32', 3),
+    pause: fill('M8 5h6v22H8z M18 5h6v22h-6z', '#3a9be0'),
     ok: stroke('M6 17l7 7L26 8', 'currentColor', 5), del: `<path d="M11 6h15a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H11L2 16z" fill="currentColor"/>` + stroke('M15 12l8 8M23 12l-8 8', P, 3), x: stroke('M8 8l16 16M24 8L8 24', 'currentColor', 4.2),
     lock: stroke('M10 15v-4a6 6 0 0 1 12 0v4', '#6d8496', 3.4) + `<rect x="6" y="14" width="20" height="15" rx="4" fill="${Y}"/>` + dot(16, 20, 2.4) + stroke('M16 21v4', I, 2.4),
     moon: fill('M21 3a13 13 0 1 0 8 18A11 11 0 0 1 21 3z', '#8f86e0') + dot(25, 7, 1.6, Y), sun: dot(16, 16, 7, Y) + stroke('M16 2v4M16 26v4M2 16h4M26 16h4M6 6l3 3M23 23l3 3M26 6l-3 3M9 23l-3 3', '#f5a11c', 3),

@@ -13,10 +13,10 @@ function save() { if (gone) return; const { coins, ...own } = S; MAIN.coins = co
 function load() { const old = keep.get(KEY); if (old?.v === 1) { const { x, z, ...rest } = old; S = { ...fresh(), ...rest }; } S.coins = MAIN.coins || 0; hero.x = START[0]; hero.z = START[1]; }
 
 // The minutes a grown-up allows count here too. When they are over, the main game says good night.
-let gone = false, warned = false;
+let gone = false, warned = false, touched = 0;
 const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, remain = () => MAIN.limit ? (MAIN.limit + (MAIN.day.extra || 0)) * 60 - MAIN.day.s : Infinity;
 function tick(raw) {
-  const d = dayKey(); if (MAIN.day?.d !== d) { MAIN.day = { d, s: 0, extra: 0, jobs: 0, coins: 0 }; (MAIN.days ||= []).push(d); warned = false; } MAIN.day.s += Math.min(raw, .5);
+  const d = dayKey(); if (MAIN.day?.d !== d) { MAIN.day = { d, s: 0, extra: 0, jobs: 0, coins: 0 }; (MAIN.days ||= []).push(d); warned = false; } if (stick || Object.values(keys).some(Boolean)) touched = performance.now(); if (performance.now() - touched < 90000) MAIN.day.s += Math.min(raw, .5);   // not while nobody touches the game
   if (remain() < 120 && !warned) { warned = true; toast('moon', T.night, 0, 5000); } if (remain() <= 0 && !gone && !busy()) go('index.html');
 }
 function go(page) { if (gone) return; save(); gone = true; letGo(); $('fade').classList.add('on'); setTimeout(() => { location.href = page; }, calm ? 30 : 330); }
@@ -167,7 +167,7 @@ function meetFolk(dt) {
 function boatSheet() { sheet(`<h2>${T.boat}</h2><div class="trip">${pic('boat')}${icon('play')}${icon('snowy')}${icon('play')}${icon('coin')}</div><button class="big" data-act="trip">${icon('play')}<span>${T.sail}</span></button>`, 'job'); }
 function trip() { close(); SOUND.play('surprise'); go('index.html#sea'); }
 
-// For trying things out
+// For trying things out. The buttons are there only when a grown-up has turned them on in the area for grown-ups; else the corner button is the sound.
 let sure = false;
 function menu() { sheet(`<h2>${T.test}</h2><p class="small">${T.about}</p><div class="tools">${[['hours', 'clock', T.plusHours], ['day', 'sun', T.plusDay], ['coins', 'coin', T.plusCoins], ['logs', 'home.bundle', T.plusLogs], ['sound', F.sound ? 'loud' : 'quiet', T.sound]].map(([k, i, t]) => `<button class="soft" data-act="t-${k}">${show(i)}<span>${t}</span></button>`).join('')}</div><button class="soft warn" data-act="t-restart">${icon('x')}<span>${sure ? T.sure : T.restart}</span></button>`, 'grown'); }
 const jumpTime = ms => { S.skew += ms; dustDue(); save(); hud(); };
@@ -196,7 +196,10 @@ function controls() {
   v.addEventListener('pointerup', end); v.addEventListener('pointercancel', end);
   addEventListener('keydown', e => { if (e.code === 'Escape' && busy()) return close(); if (busy()) return; if (/^(Arrow|Key[WASD])/.test(e.code)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } }); addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', letGo);
   $('app').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) { if (e.target === $('veil')) close(); return; } SOUND.wake(); if (!['pick', 'short', 'get', 't-sound'].includes(b.dataset.act)) SOUND.play('button', { gain: .6 }); if (b.dataset.act !== 't-restart') sure = false; ACT[b.dataset.act]?.(b.dataset, b); });
-  $('things').addEventListener('click', () => { SOUND.wake(); SOUND.play('button', { gain: .6 }); things(); }); $('menuBtn').addEventListener('click', () => { SOUND.wake(); menu(); }); $('photoBtn').addEventListener('click', () => { SOUND.wake(); PHOTO.snap(); }); PHOTO.place(() => inside ? [room, room.sun] : [isle, isle.sun]);
+  $('things').addEventListener('click', () => { SOUND.wake(); SOUND.play('button', { gain: .6 }); things(); }); $('menuBtn').addEventListener('click', () => { SOUND.wake(); if (F.tests) return menu(); F.sound = !F.sound; keep.set('melt-family', F); SOUND.set(F.sound, F.sounds, F.vol); labels(); });
+  // Pause: the main game shows who plays and keeps this profile closed.
+  $('pauseBtn').addEventListener('click', () => { SOUND.wake(); SOUND.play('button', { gain: .6 }); go('index.html#pause'); });
+  for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true }); $('photoBtn').addEventListener('click', () => { SOUND.wake(); PHOTO.snap(); }); PHOTO.place(() => inside ? [room, room.sun] : [isle, isle.sun]);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else last = 0; }); addEventListener('pagehide', save);
 }
 
@@ -295,7 +298,9 @@ function begin(anew) {
 }
 // A page kept by the browser would show old coins: it is read anew.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-if (!renderer || !MAIN) { location.replace('index.html'); } else NET.ready.then(() => MODELS.with(NET.packs)).then(() => {
+// Only from the main game, where the child came in by the own code.
+const allowed = () => { try { return !(F.kids.length > 1 || kid.code) || sessionStorage.getItem('melt-in') === String(kid.id); } catch { return true; } };
+if (!renderer || !MAIN || !allowed()) { location.replace('index.html'); } else NET.ready.then(() => MODELS.with(NET.packs)).then(() => {
   load(); fox.become(MAIN.hero); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); lighten(); controls(); document.querySelector('#fade .bar')?.remove(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame);
   const sounds = SOUND.packs(); NET.later([...sounds.slice(0, 2), () => MODELS.with(['extra']), ...sounds.slice(2)]);
 });

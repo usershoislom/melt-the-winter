@@ -35,7 +35,7 @@ function checkZones() {
   for (let k = 0; k < spots.length; k++) if (!S.clean.includes(k) && zoneLeft[k] <= zoneFull[k] * .04) {
     S.clean.push(k); const f = flags[k], n = ZONEPRIZE; f.visible = true; f.pop = 1; earn(n); toast(SIGNS[k][0], n, T.meadow(T.signs[k], n)); SOUND.play('meadow'); buzz(40); paintPost(posts[k], 100);
     burst(f.position.x, f.position.z, [C.sun, C.red, C.white, C.blue], 44, 1.6); fly(f.position, 10); const list = []; for (let a = 0; a < TILES; a++) if (Z[a] === k && D[a]) list.push(a);
-    if (list.length) sweeps.push({ list, r: 0, x: f.position.x, z: f.position.z }); did('meadow'); hud();
+    if (list.length) sweeps.push({ list, r: 0, x: f.position.x, z: f.position.z }); hud();
   }
   return S.clean.length;
 }
@@ -44,18 +44,6 @@ const earn = n => { S.coins += n; S.day.coins += n; };
 const fly = (p, n) => { SOUND.play('coin'); for (let i = 0; i < n; i++) bit(C.gold, .19, new Vector3(p.x, ground(p.x, p.z) + 1.6, p.z), spray(), toPack, .8 + Math.random() * .5); };
 const buzz = ms => { try { if (F.sound) navigator.vibrate?.(ms); } catch { /* no motor */ } };
 
-// Pip's wishes: one small thing to do at a time. No clock, no loss, and the next one comes when this one is done.
-const WISH = { meadow: 1, chest: 2, pet: 1, pile: 2, guest: 1, job: 2 };
-function nextWish() {
-  if (S.won) { S.quest = null; return; }
-  const rest = k => loot.filter(l => !l.free && (k === 'pet' ? l.pet : l.kind === k)).length, can = { meadow: S.clean.length < spots.length - 1, chest: rest('chest') > 1, pet: rest('pet') > 0, pile: rest('pile') > 1, guest: S.asked > 2, job: true }, order = ['job', 'meadow', 'chest', 'pet', 'pile', 'guest'];
-  let k; do k = order[S.asked++ % order.length]; while (!can[k]); S.quest = { k, isle: S.isle, n: 0, of: k === 'job' && S.asked < 3 ? 1 : WISH[k] };
-}
-function did(k) {
-  const q = S.quest; if (!q || q.k !== k || q.over) return; q.n++;
-  if (q.n >= q.of) { q.over = 1; setTimeout(() => { if (S.quest !== q) return; earn(WISHPRIZE); toast('star', WISHPRIZE, T.wishDone(WISHPRIZE)); fly(hero, 5); fox.spin = .5; nextWish(); hud(); save(); }, 1900); }
-  hud();
-}
 const paidRate = () => 1 + .25 * S.house, chestPay = lock => CHESTPRIZE * (lock ? 2 : 1);
 const worth = () => S.tut < 3 ? Math.max(PRICE.tool[0] - S.coins, PAY[0]) : Math.max(1, Math.round(PAY[S.pack] * Math.min(1, S.fill / TANK[S.pack]) * paidRate())) + mateCoins();
 
@@ -117,7 +105,7 @@ function step(dt) {
   // Milestones
   const p = left(); runSweeps(dt); const clear = S.won ? 0 : checkZones();
   if (p < .5 && !S.half) { S.half = 1; toast('sun', 0, T.half); SOUND.play('meadow'); }
-  if (clear === spots.length && !sweeps.length && !S.won) { S.won = 1; S.quest = null; S.clean = spots.map((_, k) => k); flags.forEach(f => { f.visible = true; }); finale = .001; for (let a = 0; a < TILES; a++) if (D[a]) cut(a, 9); zoneLeft.fill(0); leftTiles = 0; SOUND.play('win');
+  if (clear === spots.length && !sweeps.length && !S.won) { S.won = 1; S.clean = spots.map((_, k) => k); flags.forEach(f => { f.visible = true; }); finale = .001; for (let a = 0; a < TILES; a++) if (D[a]) cut(a, 9); zoneLeft.fill(0); leftTiles = 0; SOUND.play('win');
     // What the last wave has swept up flies into the backpack: there is always something to bring to the fire.
     S.last = 1; S.fill = Math.min(cap(), Math.max(S.fill, cap() * .3)); wasFull = full(); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, d = 2 + Math.random() * 4; bit(pick(W.spark), .11, new Vector3(hero.x + Math.sin(a) * d, ground(hero.x, hero.z) + .4, hero.z + Math.cos(a) * d), new Vector3(0, 6, 0), toPack, .9 + Math.random() * .7); } save(); }
   if (finale) { const f = finale; finale += dt; if (finale < 8 && Math.floor(f * 3) !== Math.floor(finale * 3)) burst(hero.x + (Math.random() - .5) * 14, hero.z + (Math.random() - .5) * 10, [C.red, C.sun, C.blue, C.pink, C.white], 20, 4); if (f < 4.5 && finale >= 4.5 && S.last) { campLatch = false; toast('fire', 0, T.lastLoad, 3600); SOUND.play('full'); } }
@@ -141,10 +129,10 @@ function shower(dt, how) {
 function gather(n) { S.fill = Math.min(cap(), S.fill + n); }
 function take(l) {
   S.got.push(l.id); l.free = true;
-  if (l.kind === 'chest') { const n = chestPay(l.lock); earn(n); did('chest'); l.open = .01; toast('chest', n, T.chest(n)); SOUND.play('chest'); fly(l, 12); }
-  else if (l.kind === 'pile') { world.remove(l.m); jump = 1; did('pile'); buzz(30); gather(melt(l.x, l.z, 4, 60, .1)); SOUND.play('jump'); burst(l.x, l.z, W.spark, 90, 1.4); for (let i = 0; i < 12; i++) puff(W.litter ? '#d98a4a' : W.high, .8, l.x, ground(l.x, l.z) + 1, l.z, (Math.random() - .5) * 7, 2, (Math.random() - .5) * 7); }
+  if (l.kind === 'chest') { const n = chestPay(l.lock); earn(n); l.open = .01; toast('chest', n, T.chest(n)); SOUND.play('chest'); fly(l, 12); }
+  else if (l.kind === 'pile') { world.remove(l.m); jump = 1; buzz(30); gather(melt(l.x, l.z, 4, 60, .1)); SOUND.play('jump'); burst(l.x, l.z, W.spark, 90, 1.4); for (let i = 0; i < 12; i++) puff(W.litter ? '#d98a4a' : W.high, .8, l.x, ground(l.x, l.z) + 1, l.z, (Math.random() - .5) * 7, 2, (Math.random() - .5) * 7); }
   else if (l.kind === 'heat') { S.heat = FEVER; world.remove(l.m); toast('bolt', 0, T.heat); SOUND.play('heat'); burst(l.x, l.z, [C.sun, '#ff8a1f', C.white]); }
-  else { did('pet'); meet(l.kind); l.m.remove(l.m.ice); l.quiet = 70; l.hop = 1; toast('pet.' + l.kind, 0, T.free(l.kind)); SOUND.voice(l.kind); burst(l.x, l.z, W.spark, 40); }
+  else { meet(l.kind); l.m.remove(l.m.ice); l.quiet = 70; l.hop = 1; toast('pet.' + l.kind, 0, T.free(l.kind)); SOUND.voice(l.kind); burst(l.x, l.z, W.spark, 40); }
   hud(); save();
 }
 // The load goes into the kettle over the fire: it boils, steams, and coins jump out of it.
@@ -158,14 +146,17 @@ function pokeFire() { steam = Math.max(steam, .8); SOUND.play('sizzle', { gain: 
 function solved() {
   const { t, chest, bad } = job, first = !bad, had = learned(S).length, won = record(S, t, first, Math.min(300000, Date.now() - job.at)), n = chest ? 0 : job.elder ? elderPay() : worth();
   SOUND.play('right'); buzz(20); if (won && learned(S).length > had) S.coins += MASTER;
-  if (job.elder) { S.jobs++; S.day.jobs++; earn(n); const done = job.done + 1; if (won) { close(); skillWon(t.k); } else openJob({ elder: true, done }); hud(); save(); return; }
-  if (chest) { S.puzzles++; close(); take(chest); } else {
-    S.jobs++; S.work++; S.day.jobs++; earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { if (S.won) m.fill = 0; m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); did('job'); fox.spin = .5; toast('coin', n, T.earned(n));
+  // A learned skill leaves the list, and a promised reward waits in the grown-ups' area until it is given.
+  if (won) { S.focus = S.focus.filter(k => k !== t.k); if (S.reward) S.owed = [...S.owed, { k: t.k, r: S.reward }].slice(-20); }
+  if (job.elder) { S.jobs++; dayTask(); earn(n); const done = job.done + 1; if (won) { close(); skillWon(t.k); } else openJob({ elder: true, done }); hud(); save(); return; }
+  if (chest) { S.puzzles++; dayTask(); close(); take(chest); } else {
+    S.jobs++; S.work++; dayTask(); earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { if (S.won) m.fill = 0; m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); fox.spin = .5; toast('coin', n, T.earned(n));
     if (S.last) { S.last = 0; cheer = 3; burst(CAMP.x, CAMP.z, [C.red, C.sun, C.blue, C.pink, C.white], 60, 3); }
   }
   if (won) { burst(hero.x, hero.z, [C.sun, C.red, C.white, C.blue], 60, 2); SOUND.play('win'); skillWon(t.k); }
   hud(); save();
 }
+function dayTask() { S.day.jobs++; if (!S.goal || S.day.goal || S.day.jobs < S.goal) return; S.day.goal = 1; earn(DAYPRIZE); setTimeout(() => { if (S.day.goal) toast('cup', DAYPRIZE, T.goalDone, 5000); }, 2700); }
 const elderPay = () => 3 + 2 * W.w;
 
 // Drawing one frame
@@ -267,10 +258,13 @@ function sail(i, byBoat) {
 }
 // The day: minutes count only while the game is open and seen.
 function newDay() { const d = dayKey(); if (S.day.d === d) return false; S.day = { d, s: 0, extra: 0, jobs: 0, coins: 0 }; if (!S.days.includes(d)) S.days.push(d); warned = false; return true; }
+let touched = 0, leftAt = 0; const AWAY = 90000, DOORAFTER = 600000;
 const remain = () => S.limit ? (S.limit + S.day.extra) * 60 - S.day.s : Infinity;
 function tick(dt) {
   if (newDay() && bedtime) { bedtime = false; $('veil').hidden = true; $('sheet').innerHTML = ''; toast('sun', 0, T.morning, 5000); save(); }
-  if (!bedtime && !document.hidden && $('fade').className !== 'on') S.day.s += Math.min(dt, .5);
+  // The minutes belong to the child: they stand still on pause, in the windows of the grown-ups, and when nobody has touched the game for a while.
+  if (stick || Object.values(keys).some(Boolean)) touched = performance.now(); const care = !$('veil').hidden && /\b(grown|setup)\b/.test($('sheet').className);
+  if (!bedtime && !shut && !care && !document.hidden && $('fade').className !== 'on' && performance.now() - touched < AWAY) S.day.s += Math.min(dt, .5);
 }
 
 // Saving: one byte for every tile that was covered at the start.
@@ -285,7 +279,7 @@ function upgrade(s, age = 7) {
   if (s?.v === 2) { if (!s.lay) { s.lay = 2; for (const o of [s, ...s.saves]) if (o?.snow || o && !o.won) o.redo = 1; } if (s.lay < 3) { s.lay = 3; smaller(s.isle ? s.saves[0] : s); } return s; } if (s?.v !== 1) return {}; s = { ...s };
   if (s.work === undefined && s.jobs !== undefined && !s.saves) { s.work = s.jobs; s.open = s.won; }
   if (!s.closet) { s.closet = ['scarf', 'hat', 'cape', 'pumpkin', 'helmet'].slice(0, s.look || 0); s.wear = {}; s.closet.forEach(k => { s.wear[WEAR[k][0]] = k; }); s.tut = s.jobs ? 9 : 0; }
-  const n = { v: 2, lay: 3 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk']) if (s[k] !== undefined) n[k] = s[k];
+  const n = { v: 2, lay: 3 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk', 'focus', 'goal', 'owed']) if (s[k] !== undefined) n[k] = s[k];
   for (const k in n.sk || {}) if (!MAKE[k]) delete n.sk[k]; if (n.tut > 2) n.tut = 9; n.coins = Math.ceil((s.coins || 0) / 5); n.isle = (s.isle || 0) * 3; n.open = n.boat = Math.max(0, ...[s.open || 0, s.isle || 0]) * 3; n.saves = []; n.sets = [];
   const done = i => ({ ...freshIsle(), won: 1, got: ISLES[i * 3].loot.map((_, k) => k), found: Object.keys(ISLES[i * 3].sites), [ISLES[i * 3].build]: 1, pc: 100 });
   [0, 1, 2, 3].forEach(i => { const o = i === (s.isle || 0) ? s : s.saves?.[i]; if (!o) return; n.sets[i] = [Math.min(4, o.tool || 0), Math.min(4, o.pack || 0)]; if (o.won) { if (i === (s.isle || 0)) Object.assign(n, done(i)); else n.saves[i * 3] = done(i); } });
@@ -310,7 +304,7 @@ function begin(s, byBoat) {
   hero.x = S.x ?? CAMP.x; hero.z = S.z ?? CAMP.z + 2.4; hero.a = 0; if (byBoat) { hero.x = BOATX * .92; hero.z = boatZ * .92 - 1.2; hero.a = Math.atan2(CAMP.x - hero.x, CAMP.z - hero.z); } play = errand = null; flutter = []; lookout = 0; finale = 0; view = null; eyeSet = false; campLatch = boatLatch = elderLatch = true; bedtime = warned = false; jump = moved = idle = roast = steam = blocked = 0; if (guest) world.remove(guest.m); if (gift) world.remove(gift.m); gift = guest = null; guestIn = 55; giftIn = 12; wasFull = full(); if (elder) { elder.f.parent?.remove(elder.f); elder = null; } if (S.won && !S.last) callElder(true);
   layLoot(); layDecor(); Object.keys(SITES).forEach(dressBuild); dressPip(); dressBoat(); callMates(); if (S.tut < 3) campLatch = !full();
   pines.forEach(t => { if (t.cap) { t.cap.visible = true; t.cap.scale.setScalar(1); } }); plants.forEach(t => { if (t.tree) { t.grow = 0; t.scale.setScalar(.001); } }); beds.forEach(m => { m.done = false; m.spots.forEach(f => { f.g = depth(f.x, f.z) ? 0 : 1; }); }); plantBeds(0, true);
-  sendLand(true); if (!S.quest || S.quest.over || S.quest.isle !== S.isle) nextWish(); labels(); picsWanted = true; const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; if (!shots[pk]) shoot([pk]); hud(); hello();
+  sendLand(true); labels(); picsWanted = true; const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; if (!shots[pk]) shoot([pk]); hud(); hello();
   if (remain() <= 0) evening();
 }
 
@@ -356,8 +350,10 @@ function controls() {
   });
   $('veil').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { SOUND.wake(); ACT[b.dataset.act](b.dataset, b); } });
   $('veil').addEventListener('submit', familySubmit); $('veil').addEventListener('input', familyInput); $('veil').addEventListener('change', familyInput);
-  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['photoBtn', () => PHOTO.snap()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
+  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['pauseBtn', () => door(true)], ['photoBtn', () => PHOTO.snap()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
+  for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
+  // After ten minutes out of sight somebody else may hold the phone: the door asks who plays.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); leftAt = Date.now(); } else { touched = performance.now(); if (Date.now() - leftAt > DOORAFTER && $('veil').hidden && (F.kids.length > 1 || kid().code)) door(); } }); addEventListener('pagehide', save);
   // A page kept by the browser would not know what happened on the home island: it is read anew.
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 }
@@ -377,9 +373,11 @@ function boot() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; lighten(); SOUND.set(F.sound, F.sounds, F.vol);
   begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF(); PHOTO.place(() => [scene, sun]);
   // Back from the home island: the boat is at sea beside it.
-  if (location.hash === '#sea') { history.replaceState(null, '', location.pathname + location.search); if (!bedtime) { $('veil').hidden = true; openSea(-1, HOME); return warmUp(); } }
+  shut = !!F.hi && (F.kids.length > 1 || !!kid().code);
+  if (location.hash === '#sea' && (!shut || marked())) { shut = false; history.replaceState(null, '', location.pathname + location.search); if (!bedtime) { $('veil').hidden = true; openSea(-1, HOME); return warmUp(); } }
   warmUp();
-  if (!F.hi) welcome(); else if (F.kids.length > 1) askWho();
+  // A grown-up sets the game up once; afterwards every child comes in by the own code.
+  if (!F.hi) welcome(); else if (!F.set && !F.later) offerSetup(); else if (shut || location.hash === '#pause') door(location.hash === '#pause'); if (location.hash === '#pause') history.replaceState(null, '', location.pathname + location.search);
 }
 // Everything else comes while the child is already playing: first what the shop and the next island show.
 function bringRest() {
