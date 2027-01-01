@@ -127,6 +127,9 @@ def main():
         shutil.copyfile(p, WEB / p.name)
     # The page for parents exists together with the support server; the admin page is laid beside the game too, and is of no use without signing in.
     if SERVER:
+        shutil.copytree(ROOT / 'admin', WEB / 'admin')
+        for n, old, new in (('index.html', '%SERVER%', HOST[0]), ('address.js', "SERVER = ''", f"SERVER = '{SERVER}'")):
+            (WEB / 'admin' / n).write_text((ROOT / 'admin' / n).read_text('utf-8').replace(old, new), 'utf-8', newline='\n')
         for n in ('help.html', 'help-page.js', 'help-text.js', 'owner.js'):
             (WEB / n).write_text((SHELL / 'web' / n).read_text('utf-8').replace('%SERVER%', HOST[0] if n == 'help.html' else SERVER), 'utf-8', newline='\n')
     print(f'Built version {version}: web/, Android and iOS ({len(files)} game files in {len(out)}, {sum(map(len, out.values())) / 1e6:.1f} MB{"" if esbuild() else ", code not shrunk"})')

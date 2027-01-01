@@ -3,7 +3,7 @@
 Plain scripts, no build step. Open `index.html` from any web server or a WebView.
 
 - Works offline: no outside addresses, three.js 0.188 and the font are in this folder.
-- Load order: load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, offer.js, family.js, welcome.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
+- Load order: link.js, load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, text-help.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, offer.js, family.js, welcome.js, help.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
 - How it gets to the child (since 1.9). `load.js` runs first and fetches only what the first picture needs: the figures of the child's world and hero; the bar under the snowflake shows how far it is. The rest comes one file after another while the child plays. `build.py` puts the code of each page into one file, packs everything with gzip by itself (some connections do not pack), gives files names that change with their contents (folder `f/`) and writes `load.js` into the page. `shell/web/sw.js` keeps what comes and, when the game says that nothing is needed at once any more, saves the rest for playing without the internet. A first visit needs about 0.6 MB, everything together is 3.5 MB (was 17 MB).
 - Figures are in packs, `models/*.bin`: `core` always, `world0` to `world3` what a world shows at once, `goods0` to `goods3` its better tools, animals and buildings, `heroes`, `extra` (shop, finds, helpers), `home`. `MODELS(name)` may be called at any time: a figure whose pack is still on its way is empty and fills in by itself. Pictures of figures wait for the pack. `MODELS.with([packs])` waits, `unveil()` in `game.js` keeps the loading sign until the world is there.
 - `three.global.js` holds only the parts of three.js that the game uses. After using something new of `THREE`: `cd libs && npm install && node build.mjs`. The same `npm install` lets `build.py` shorten the code; without it the build works too, a little bigger.
@@ -49,6 +49,13 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - This keeps children out of each other's games; it is not a safe. The codes stand in localStorage of the device and nowhere else.
 - Texts of all this: `text-parent.js`, five languages.
 
+## Help from support
+- `link.js` runs before everything else and is the only place that talks to the internet; with an empty `SERVER` nothing of this exists. Without a parent's yes in the game and in the e-mail nothing is sent.
+- What leaves the device is decided by `strip()` there and by `KEYS` in `server/supabase/functions/melt/saves.js`. Names, photos, codes, the PIN, `reward`, `own` and `owed` never do. A new field of the save must be added to `KEYS` by hand.
+- A repair is a function in `DO` (`link.js`), a rule in `OPS` (`saves.js`), and words in `admin/words.js` and `text-help.js`. `help.js` carries it out when no window is open.
+- A save that fails to start twice is replaced by the last good one (`melt-good`; the bad one is kept in `melt-bad`), also without a server. `melt-run` tells whether the game was torn away.
+- Framed with a `window.name` that begins with `melt-copy:`, the game is a copy for support: it keeps and sends nothing.
+
 ## The home island
 
 - `home.html` loads the shared scripts (three.js, models, art, props, icons, sound) and its own from `home/`: `models.js` figures only it uses (`art/home/`), `land.js` ground and dust, `world.js` what stands there and the prices, `tasks.js` picture tasks, `game.js` rules and saving, `ui.js` signs and sheets, `text.js` five languages.
@@ -69,6 +76,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 ## Checks
 
 - `node test/tasks.mjs` makes 30,000 tasks of all kinds and levels and checks every answer.
+- `node test/help.js` and `node test/admin.js` try help from support with a local server, see `server/README.md`.
 - `node test/family.js` goes through the setup of old families, codes, pause, time, goal and rewards.
 - `node test/play.js 0` plays an island to the end without drawing (0 to 11) and reports errors, foot sliding and leg stretch. `node test/sounds.js` checks turns, pitch and loudness.
 - `node test/home/story.js` plays the home island from the first tree to the second house, `node test/home/touch.js` uses real touches.

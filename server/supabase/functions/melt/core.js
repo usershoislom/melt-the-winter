@@ -299,18 +299,20 @@ export function server({ sql, env, now = () => Date.now() }) {
     await sql`delete from melt.ticket where status = 'closed' and last_at < ${d(KEEP.event)}`; await sql`delete from melt.audit where at < ${d(KEEP.audit)}`; await sql`delete from melt.token where till < now()`; await sql`delete from melt.brake where till < now() and k <> 'daily'`; await sql`delete from melt.outbox where coalesce(sent_at, due) < ${d(7)}`; await sql`delete from melt.fix where state = 'wait' and made_at < ${d(90)}`;
   }
 
+  // What waits goes out after every answer, on Supabase without holding the answer up. The health address does it too, for a clock that calls it.
+  const tidy = async () => { await sql`select 1`; const done = chores().catch(e => console.error('chores', e.message)); if (env.later) env.later(done); else await done; };
   async function handle(q) {
     const url = new URL(q.url), path = url.pathname.replace(/^(\/functions\/v1)?\/melt(?=\/|$)/, '').replace(/^\/|\/$/g, ''), origin = q.headers.get('origin') || '', head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'origin' };
     if (origins.includes(origin)) Object.assign(head, { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400' });
     const reply = (status, o) => new Response(status === 204 ? null : JSON.stringify(o), { status, headers: head });
     try {
-      if (q.method === 'OPTIONS') return reply(204); if (path === 'health') { await sql`select 1`; return reply(200, { ok: true }); } if (q.method !== 'POST') stop(405, 'method'); if (origin && !origins.includes(origin)) stop(403, 'origin');
+      if (q.method === 'OPTIONS') return reply(204); if (path === 'health') { await tidy(); return reply(200, { ok: true }); } if (q.method !== 'POST') stop(405, 'method'); if (origin && !origins.includes(origin)) stop(403, 'origin');
       if (+q.headers.get('content-length') > 15e5) stop(413, 'big'); const raw = await q.text(); if (raw.length > 15e5) stop(413, 'big'); let b; try { b = JSON.parse(raw || '{}'); } catch { stop(400, 'json'); } if (!b || typeof b !== 'object' || Array.isArray(b)) stop(400, 'json');
       let out; const [part, name] = path.split('/');
       if (part === 'admin' && Object.hasOwn(door, name || '')) out = await door[name](b, q);
       else if (part === 'admin' && Object.hasOwn(admin, name || '')) { const me = await staff(q), [need, f] = admin[name]; if (ROLE[me.role] < need) stop(403, 'role'); out = await f(me, b); }
       else if (!name && Object.hasOwn(game, part)) out = await game[part](b, q); else stop(404, 'nothing');
-      const done = chores().catch(e => console.error('chores', e.message)); if (env.later) env.later(done); else await done; return reply(200, out);
+      await tidy(); return reply(200, out);
     } catch (e) { if (e instanceof Stop) return reply(e.status, { error: e.message }); console.error(path, e.message); return reply(500, { error: 'server' }); }
   }
   return { handle, chores, sweep };
