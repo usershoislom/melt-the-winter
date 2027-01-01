@@ -24,7 +24,7 @@ const LINK = (() => {
     message = hush(message).slice(0, 300); const e = errs.find(e => e.message === message); if (e) { e.n++; e.at = now(); } else { errs.push({ message, stack: hush(stack || '').slice(0, 3000), at: now(), ver: VER, n: 1, trail: trail.map(hush) }); if (errs.length > 15) errs.shift(); }
     if (L.key) { L.errs = errs; keep(); } if (!started) bad = true; soon(8);
   }
-  let started = false, bad = false;
+  let started = false, bad = false, timer = 0;
   addEventListener('error', e => { if (e.message) caught(e.message, e.error?.stack || `at page (${e.filename}:${e.lineno}:${e.colno})`); });
   addEventListener('unhandledrejection', e => caught(e.reason?.message || e.reason || 'rejected', e.reason?.stack));
   addEventListener('webglcontextlost', () => caught('The picture was lost (webglcontextlost)', 'at picture (graphics)'), true);
@@ -52,9 +52,9 @@ const LINK = (() => {
     const o = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(o.error || 'server'), { status: r.status }); return o;
   }
   const sum = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = h * 33 ^ s.charCodeAt(i); return (h >>> 0) + '.' + s.length; };
-  let first = !home, busy = null, timer = 0, todo = [], told = () => {};
-  const soon = (secs = 300) => { if (!on || !L.key) return; clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) sync(); }, secs * 1000); };
-  function sync(last) { if (!on || !L.key || L.consent === 'no') return Promise.resolve(); return busy ||= carry(last).finally(() => { busy = null; }); }
+  let first = !home, busy = null, next = null, todo = [], told = () => {};
+  function soon(secs = 300) { if (!on || !L.key) return; clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) sync(); }, secs * 1000); }
+  function sync(last) { if (!on || !L.key || L.consent === 'no') return Promise.resolve(); return busy ? next ||= busy.then(() => { next = null; return sync(last); }) : busy = carry(last).finally(() => { busy = null; }); }
   async function carry(last) {
     const F = family(), b = { key: L.key, ver: VER, place }, sent = {}; let sentErrs = 0, done = [];
     if (agreed() && F?.kids) {

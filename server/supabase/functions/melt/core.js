@@ -3,6 +3,7 @@
 import { b64, checkPass, familyCode, hashPass, newKey, newOtp, otpStep, random, sha, sixDigits } from './tools.js';
 import { changes, cleanHome, cleanState, dropped, inspect, okFix, OPS, wonIsles } from './saves.js';
 import { LANGS, mail } from './mail.js';
+import { pretend, unpretend } from './pretend.js';
 
 const ROLE = { viewer: 1, support: 2, owner: 3 }, DAY = 864e5, EVERY = 300;
 // How long things are kept, in days. The same numbers stand in the notice for parents.
@@ -38,14 +39,14 @@ export function server({ sql, env, now = () => Date.now() }) {
   }
   async function token(family, kind, days) { const t = newKey(); await sql`insert into melt.token (hash, family, kind, till) values (${await sha(t)}, ${family}, ${kind}, now() + ${days} * interval '1 day')`; return t; }
   async function byToken(t, kinds) { const [r] = await sql`select t.hash, t.kind, f.* from melt.token t join melt.family f on f.id = t.family where t.hash = ${await sha(text(t, 100, true))} and t.till > now()`; if (!r || !kinds.includes(r.kind)) stop(404, 'link'); return r; }
-  const post = (f, what, data, later = 0) => { const m = mail(what, f.lang, { policy: `${site}/help.html#${f.lang}`, ...data }); return say(m.body, 'mail', { to_: f.email, title: m.title, family: f.id, due: new Date(now() + later * 1000) }); };
+  const post = (f, what, data, later = 0) => { if (f.made_up) return; const m = mail(what, f.lang, { policy: `${site}/help.html#${f.lang}`, ...data }); return say(m.body, 'mail', { to_: f.email, title: m.title, family: f.id, due: new Date(now() + later * 1000) }); };
 
   const game = {
     // A parent says yes in the game. Nothing of the child is taken until the link in the e-mail is opened.
     async join(b, q) {
       await brake('join ' + await who(q), 6, 3600); const email = text(b.email, 200).toLowerCase(); if (!isMail(email)) stop(400, 'email'); await brake('mail ' + await sha(email), 5, 86400);
       if (!(await config()).collect) stop(503, 'closed');
-      const key = newKey(); let f; for (let i = 0; i < 5 && !f; i++) [f] = await sql`insert into melt.family ${sql({ code: familyCode(), secret: await sha(key), email, lang: oneOf(b.lang, LANGS, 'en'), place: oneOf(b.place, ['web', 'android', 'ios'], 'web'), ver: text(b.ver, 20), terms: text(b.terms, 20), made_up: !!env.LOCAL && !!b.madeUp })} on conflict (code) do nothing returning *`;
+      const key = newKey(); let f; for (let i = 0; i < 5 && !f; i++) [f] = await sql`insert into melt.family ${sql({ code: familyCode(), secret: await sha(key), email, lang: oneOf(b.lang, LANGS, 'en'), place: oneOf(b.place, ['web', 'android', 'ios'], 'web'), ver: text(b.ver, 20), terms: text(b.terms, 20) })} on conflict (code) do nothing returning *`;
       await post(f, 'agree', { link: `${site}/help.html#yes=${await token(f.id, 'agree', KEEP.asked)}`, code: f.code }); return { key, code: f.code, consent: 'asked' };
     },
     // Asks for the letter again, perhaps to another address.
@@ -178,7 +179,7 @@ export function server({ sql, env, now = () => Date.now() }) {
   // Who a mass repair or a letter is for.
   function chosen(s = {}) {
     const day = v => Number.isInteger(v) && v > 0 && v < 1000;
-    return sql`from melt.family f where f.consent = 'yes'
+    return sql`from melt.family f where f.consent = 'yes' and f.made_up = ${!!s.pretend}
       ${s.place ? sql`and f.place = ${text(s.place, 10)}` : sql``} ${s.ver ? sql`and f.ver = ${text(s.ver, 20)}` : sql``} ${s.lang ? sql`and f.lang = ${text(s.lang, 5)}` : sql``}
       ${s.flag ? sql`and ${text(s.flag, 20)} = any(f.flags)` : sql``} ${s.tag ? sql`and ${text(s.tag, 30)} = any(f.tags)` : sql``} ${s.issue ? sql`and exists (select 1 from melt.crash c where c.family = f.id and c.issue = ${whole(s.issue)})` : sql``}
       ${day(s.seen) ? sql`and f.seen_at > now() - ${s.seen} * interval '1 day'` : sql``} ${day(s.quiet) ? sql`and f.seen_at < now() - ${s.quiet} * interval '1 day'` : sql``}`;
@@ -191,9 +192,10 @@ export function server({ sql, env, now = () => Date.now() }) {
     logout: [1, async me => { await sql`delete from melt.session where hash = ${me.hash}`; return {}; }],
     password: [1, async (me, b) => { if (!await checkPass(text(b.old, 200), me.pass)) stop(403, 'wrong'); await sql`update melt.staff set pass = ${await hashPass(passOk(b.pass))} where id = ${me.id}`; await sql`delete from melt.session where staff = ${me.id} and hash <> ${me.hash}`; await log(me.login, 'password'); return {}; }],
 
-    summary: [1, async () => {
-      const real = sql`f.consent = 'yes' and not f.made_up`, T = sql`(now() at time zone 'utc')::date`;
-      const [n] = await sql`select count(*) filter (where ${real})::int families, count(*) filter (where f.consent = 'asked')::int asked, count(*) filter (where ${real} and agreed_at > now() - interval '7 days')::int new7, count(*) filter (where f.made_up)::int made_up, count(*) filter (where consent = 'yes' and flags <> '{}')::int look from melt.family f`;
+    summary: [1, async (me, b) => {
+      // The figures are of the real families, or, when asked, of the made-up ones.
+      const real = sql`f.consent = 'yes' and f.made_up = ${!!b.pretend}`, T = sql`(now() at time zone 'utc')::date`;
+      const [n] = await sql`select count(*) filter (where ${real})::int families, count(*) filter (where f.consent = 'asked' and f.made_up = ${!!b.pretend})::int asked, count(*) filter (where ${real} and agreed_at > now() - interval '7 days')::int new7, count(*) filter (where f.made_up)::int made_up, count(*) filter (where ${real} and flags <> '{}')::int look from melt.family f`;
       const days = await sql`select to_char(g, 'YYYY-MM-DD') d, count(distinct (x.family, x.child))::int kids, count(distinct x.family)::int families, coalesce(sum(x.secs), 0)::int secs, coalesce(sum(x.jobs), 0)::int jobs from generate_series(${T} - 29, ${T}, interval '1 day') g left join (melt.day x join melt.family f on f.id = x.family and ${real}) on x.d = g::date group by g order by g`;
       const [u] = await sql`select count(distinct (x.family, x.child)) filter (where x.d = ${T})::int dau, count(distinct (x.family, x.child)) filter (where x.d > ${T} - 7)::int wau, count(distinct (x.family, x.child)) filter (where x.d > ${T} - 30)::int mau from melt.day x join melt.family f on f.id = x.family and ${real}`;
       // Came back: of the children whose first day was long enough ago, how many played again on that day after it.
@@ -202,7 +204,7 @@ export function server({ sql, env, now = () => Date.now() }) {
       const times = await sql`select (data->>'i')::int i, percentile_cont(.5) within group (order by (data->>'s')::int)::int mid, count(*)::int n from melt.event e join melt.family f on f.id = e.family and ${real} where kind = 'island' and (data->>'s')::int > 0 group by 1 order by 1`;
       const tasks = await sql`select k, sum(x.n)::int n, sum(ok)::int ok, sum(secs)::int secs from melt.task x join melt.family f on f.id = x.family and ${real} where x.d > ${T} - 30 group by k order by sum(ok)::float / sum(x.n)`;
       const [st] = await sql`select count(*)::int starts, count(*) filter (where data ? 'fell')::int fell from melt.event e join melt.family f on f.id = e.family and ${real} where kind = 'start' and at > now() - interval '7 days'`, [cr] = await sql`select count(distinct c.family)::int hit, (select count(*)::int from melt.family f where ${real} and seen_at > now() - interval '7 days') active from melt.crash c join melt.family f on f.id = c.family and ${real} where c.at > now() - interval '7 days'`;
-      const [tk] = await sql`select count(*) filter (where status = 'open')::int as open, percentile_cont(.5) within group (order by extract(epoch from answered_at - made_at)) filter (where answered_at > now() - interval '30 days')::int first, avg(rated) filter (where rated is not null)::float rated from melt.ticket`, [is] = await sql`select count(*) filter (where status = 'new')::int fresh from melt.issue`;
+      const [tk] = await sql`select count(*) filter (where status = 'open')::int as open, percentile_cont(.5) within group (order by extract(epoch from answered_at - made_at)) filter (where answered_at > now() - interval '30 days')::int first, avg(rated)::float rated from melt.ticket t join melt.family f on f.id = t.family and ${real}`, [is] = await sql`select count(*) filter (where status = 'new')::int fresh from melt.issue where (mark like 'made-up %') = ${!!b.pretend}`;
       const vers = await sql`select place, ver, count(*)::int n from melt.family f where ${real} and seen_at > now() - interval '30 days' group by 1, 2 order by 3 desc limit 12`, [out] = await sql`select count(*) filter (where sent_at is null)::int wait, count(*) filter (where sent_at is null and tries > 2)::int bad from melt.outbox`;
       return { n, u, days, back, isles, times, tasks, starts: st, crash: cr, tickets: tk, issues: is, vers, outbox: out };
     }],
@@ -210,7 +212,7 @@ export function server({ sql, env, now = () => Date.now() }) {
     families: [1, async (me, b) => {
       const q = text(b.q, 200), mailed = isMail(q.toLowerCase()), page = Math.max(0, b.page | 0), sort = { seen: sql`f.seen_at desc`, new: sql`f.asked_at desc`, jobs: sql`jobs desc`, errors: sql`errors desc, f.seen_at desc` }[b.sort] || sql`f.seen_at desc`;
       const list = await sql`select f.code, f.consent, f.place, f.ver, f.lang, f.flags, f.tags, f.seen_at, f.asked_at, f.made_up, (select count(*)::int from melt.child c where c.family = f.id and gone_at is null) kids, (select coalesce(array_agg(c.age order by c.id), '{}') from melt.child c where c.family = f.id and gone_at is null) ages, (select coalesce(sum(coalesce((c.state->>'jobs')::int, 0)), 0)::int from melt.child c where c.family = f.id) jobs, (select coalesce(sum(n), 0)::int from melt.crash c where c.family = f.id and c.at > now() - interval '7 days') errors, (select count(*)::int from melt.ticket t where t.family = f.id and status = 'open') letters
-        from melt.family f where true ${q ? mailed ? sql`and f.email = ${q.toLowerCase()}` : sql`and (f.code ilike ${'%' + q.replace(/[%_\\]/g, '') + '%'} or ${q} = any(f.tags))` : sql``} ${b.flag ? b.flag === 'any' ? sql`and f.flags <> '{}'` : sql`and ${text(b.flag, 20)} = any(f.flags)` : sql``} ${b.place ? sql`and f.place = ${text(b.place, 10)}` : sql``} ${b.issue ? sql`and exists (select 1 from melt.crash c where c.family = f.id and c.issue = ${whole(b.issue)})` : sql``} order by ${sort} limit 51 offset ${page * 50}`;
+        from melt.family f where f.made_up = ${!!b.pretend} ${q ? mailed ? sql`and f.email = ${q.toLowerCase()}` : sql`and (f.code ilike ${'%' + q.replace(/[%_\\]/g, '') + '%'} or ${q} = any(f.tags))` : sql``} ${b.flag ? b.flag === 'any' ? sql`and f.flags <> '{}'` : sql`and ${text(b.flag, 20)} = any(f.flags)` : sql``} ${b.place ? sql`and f.place = ${text(b.place, 10)}` : sql``} ${b.issue ? sql`and exists (select 1 from melt.crash c where c.family = f.id and c.issue = ${whole(b.issue)})` : sql``} order by ${sort} limit 51 offset ${page * 50}`;
       return { list: list.slice(0, 50), more: list.length > 50 };
     }],
     family: [1, async (me, b) => {
@@ -234,15 +236,15 @@ export function server({ sql, env, now = () => Date.now() }) {
     erase: [3, async (me, b) => { const f = await family(b.code); if (text(b.sure, 20).toUpperCase() !== f.code) stop(400, 'sure'); await erase(f, me.login); return {}; }],
     export: [3, async (me, b) => { const f = await family(b.code); await log(me.login, 'export', f.code); return everything(f); }],
 
-    issues: [1, async (me, b) => ({ list: await sql`select i.id::int, i.message, i.place, i.status, i.fixed_in, i.n, i.first_at, i.last_at, count(distinct c.family)::int families, coalesce(array_agg(distinct c.ver) filter (where c.ver <> ''), '{}') vers, coalesce(array_agg(distinct c.place), '{}') places from melt.issue i left join melt.crash c on c.issue = i.id where ${b.status === 'all' ? sql`true` : b.status === 'closed' ? sql`i.status in ('fixed', 'ignore')` : sql`i.status in ('new', 'work')`} group by i.id order by families desc, i.last_at desc limit 100` })],
+    issues: [1, async (me, b) => ({ list: await sql`select i.id::int, i.message, i.place, i.status, i.fixed_in, i.n, i.first_at, i.last_at, count(distinct c.family)::int families, coalesce(array_agg(distinct c.ver) filter (where c.ver <> ''), '{}') vers, coalesce(array_agg(distinct c.place), '{}') places from melt.issue i left join melt.crash c on c.issue = i.id where (i.mark like 'made-up %') = ${!!b.pretend} and ${b.status === 'all' ? sql`true` : b.status === 'closed' ? sql`i.status in ('fixed', 'ignore')` : sql`i.status in ('new', 'work')`} group by i.id order by families desc, i.last_at desc limit 100` })],
     issue: [1, async (me, b) => { const id = whole(b.id), [i] = await sql`select *, id::int from melt.issue where id = ${id}`; if (!i) stop(404, 'issue'); return { issue: i, crashes: await sql`select f.code, c.at, c.ver, c.place, c.stack, c.trail, c.device, c.n from melt.crash c join melt.family f on f.id = c.family where c.issue = ${id} order by c.at desc limit 30`, days: await sql`select to_char(at, 'YYYY-MM-DD') d, sum(n)::int n from melt.crash where issue = ${id} and at > now() - interval '30 days' group by 1 order by 1`, families: (await sql`select count(distinct family)::int n from melt.crash where issue = ${id}`)[0].n }; }],
     issueSet: [2, async (me, b) => { const status = oneOf(b.status, ['new', 'work', 'fixed', 'ignore']) || stop(400, 'status'); await sql`update melt.issue set status = ${status}, fixed_in = ${status === 'fixed' ? text(b.fixed_in, 20, true) : ''}, note = ${text(b.note, 1000)} where id = ${whole(b.id)}`; await log(me.login, 'issue', '', { id: b.id, status }); return {}; }],
 
-    tickets: [1, async (me, b) => ({ list: await sql`select t.id::int, t.about, t.status, t.made_at, t.last_at, t.rated, f.code, f.lang, f.flags, f.ver, f.place, (select left(text, 160) from melt.letter l where l.ticket = t.id order by l.id desc limit 1) last from melt.ticket t join melt.family f on f.id = t.family where ${b.status === 'all' ? sql`true` : sql`t.status = ${oneOf(b.status, ['open', 'answered', 'closed'], 'open')}`} order by ${b.status && b.status !== 'open' ? sql`t.last_at desc` : sql`t.last_at`} limit 100` })],
+    tickets: [1, async (me, b) => ({ list: await sql`select t.id::int, t.about, t.status, t.made_at, t.last_at, t.rated, f.code, f.lang, f.flags, f.ver, f.place, (select left(text, 160) from melt.letter l where l.ticket = t.id order by l.id desc limit 1) last from melt.ticket t join melt.family f on f.id = t.family and f.made_up = ${!!b.pretend} where ${b.status === 'all' ? sql`true` : sql`t.status = ${oneOf(b.status, ['open', 'answered', 'closed'], 'open')}`} order by ${b.status && b.status !== 'open' ? sql`t.last_at desc` : sql`t.last_at`} limit 100` })],
     ticket: [1, async (me, b) => { const [t] = await sql`select t.*, t.id::int, f.code, f.lang from melt.ticket t join melt.family f on f.id = t.family where t.id = ${whole(b.id)}`; if (!t) stop(404, 'ticket'); return { ticket: { ...t, family: undefined }, letters: await sql`select from_us, by, text, at, read_at from melt.letter where ticket = ${t.id} order by id` }; }],
     answer: [2, async (me, b) => {
-      const [t] = await sql`select t.*, f.id fid, f.code, f.lang, f.email from melt.ticket t join melt.family f on f.id = t.family where t.id = ${whole(b.id)}`; if (!t) stop(404, 'ticket');
-      await sql`insert into melt.letter (ticket, from_us, by, text) values (${t.id}, true, ${me.login}, ${text(b.text, 4000, true)})`; await sql`update melt.ticket set status = ${b.close ? 'closed' : 'answered'}, last_at = now(), answered_at = coalesce(answered_at, now()) where id = ${t.id}`; await post({ id: t.fid, lang: t.lang, email: t.email }, 'answer', { code: t.code, text: text(b.text, 4000) }); await log(me.login, 'answer', t.code, { ticket: Number(t.id) }); return {};
+      const [t] = await sql`select t.*, f.id fid, f.code, f.lang, f.email, f.made_up from melt.ticket t join melt.family f on f.id = t.family where t.id = ${whole(b.id)}`; if (!t) stop(404, 'ticket');
+      await sql`insert into melt.letter (ticket, from_us, by, text) values (${t.id}, true, ${me.login}, ${text(b.text, 4000, true)})`; await sql`update melt.ticket set status = ${b.close ? 'closed' : 'answered'}, last_at = now(), answered_at = coalesce(answered_at, now()) where id = ${t.id}`; await post({ id: t.fid, lang: t.lang, email: t.email, made_up: t.made_up }, 'answer', { code: t.code, text: text(b.text, 4000) }); await log(me.login, 'answer', t.code, { ticket: Number(t.id) }); return {};
     }],
     ticketSet: [2, async (me, b) => { await sql`update melt.ticket set status = ${oneOf(b.status, ['open', 'answered', 'closed']) || stop(400, 'status')} where id = ${whole(b.id)}`; return {}; }],
     letter: [2, async (me, b) => { const f = await family(b.code); if (f.consent !== 'yes') stop(400, 'consent'); const t = text(b.text, 4000, true), id = await ours(sql, me, f, t); await log(me.login, 'letter', f.code, { ticket: id }); return { id }; }],
@@ -253,6 +255,7 @@ export function server({ sql, env, now = () => Date.now() }) {
       await sql.begin(async tx => { for (const f of await tx`select f.* ${chosen(s)}`) if (isLetter) await ours(tx, me, f, words[f.lang] || words.en, false); else if (OPS[b.op].who === 'family') await command(tx, me, f, null, b.op, b.args, reason, batch); else for (const c of await tx`select id from melt.child where family = ${f.id} and gone_at is null`) await command(tx, me, f, c.id, b.op, b.args, reason, batch); });
       await log(me.login, 'many', '', { op: b.op, args: b.args, to: s, n, reason, batch }); return { n, done: true };
     }],
+    pretend: [3, async (me, b) => { const had = await unpretend(sql), n = b.on ? await pretend(sql, now()) : 0; await log(me.login, 'pretend', '', { on: !!b.on }); return { had, n }; }],
     config: [1, async () => config()],
     configSet: [3, async (me, b) => {
       const v = b.v; if (b.k === 'collect' ? typeof v !== 'boolean' : b.k === 'every' ? !(Number.isInteger(v) && v >= 60 && v <= 3600) : b.k !== 'notice' || v !== null && (typeof v !== 'object' || !text(v.en, 500))) stop(400, 'value');

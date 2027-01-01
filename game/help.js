@@ -2,7 +2,7 @@
 // All of it is there only when link.js knows an address of the server.
 const HELP = (() => {
   let say = '', trouble = '', list = null, kept = null, about = 'broken', moving = 0, wait = false, draft = '', answering = 0, mailIn = '', codeIn = '', digitsIn = '';
-  const L = () => LINK.state, fail = e => { trouble = T.hBad[e.message] || (e.status === 429 ? T.hBad.slow : T.hBad.net); say = ''; }, here = () => tab === 'help' && document.querySelector('.grown') && !WZ, again = () => { if (here()) parents('help', true); };
+  const L = () => LINK.state, fail = e => { trouble = T.hBad[e.message] || (e.status === 429 ? T.hBad.slow : T.hBad.net); say = ''; }, here = () => tab === 'help' && !$('veil').hidden && document.querySelector('.grown') && !WZ, again = () => { if (here()) parents('help', true); };
   async function doing(f) { if (wait) return; wait = true; say = trouble = ''; redraw(); try { await f(); } catch (e) { fail(e); } wait = false; redraw(); }
   const redraw = () => WZ ? WZ.steps[WZ.at]?.[0] === 'help' && drawSetup(true) : again();
   const told = () => `${trouble ? `<p class="trouble" role="alert">${trouble}</p>` : ''}${say ? `<p class="safe" role="status">${icon('ok')}<span>${say}</span></p>` : ''}`;
@@ -43,8 +43,8 @@ const HELP = (() => {
     LINK.told = () => { if (here() && L().consent === 'yes' && !list && !wait) doing(read); else if (here() && document.activeElement?.id !== 'hText') again(); };
     // A repair waits for a quiet moment. Small ones happen while the child plays; for the others the game opens anew.
     setInterval(() => {
-      const x = LINK.todo[0]; if (!x || LINK.hold || !S || !F || sail3.on || finale || job || pad || !($('veil').hidden || shut)) return;
-      if (LINK.small(x)) { const coins = S.coins; LINK.mend(x, { S, F, id: kid().id }); save(); saveF(); hud(); if (x.op === 'open') dressBoat(); if (x.op === 'minutes') warned = false; if (S.coins > coins) { toast('chest', S.coins - coins, T.hCame); SOUND.play('coin'); } return; }
+      const x = LINK.todo[0]; if (!x || LINK.hold || !S || !F || sail3.on || finale || job || pad || gate || !($('veil').hidden || shut || bedtime && !document.querySelector('.grown'))) return;
+      if (LINK.small(x)) { const coins = S.coins; LINK.mend(x, { S, F, id: kid().id }); save(); saveF(); hud(); if (x.op === 'open') dressBoat(); if (x.op === 'minutes') { warned = false; if (bedtime && remain() > 0) close(); } if (S.coins > coins) { toast('chest', S.coins - coins, T.hCame); SOUND.play('coin'); } return; }
       save(); saveF(); LINK.hold = true; toast('sun', 0, T.hCame); setTimeout(() => { LINK.mend(x); location.reload(); }, 1200);
     }, 1500);
   }

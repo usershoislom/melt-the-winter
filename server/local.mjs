@@ -1,6 +1,6 @@
 // The support server on this computer, with a PostgreSQL database: for trying out, and for an own server later.
 //   DATABASE_URL=postgres://... node local.mjs            settings as in README.md, plus PORT
-//   LOCAL=1: nothing is delayed, and a game may join as a made-up family. Without mail and Telegram keys letters wait in melt.outbox
+//   LOCAL=1: nothing is delayed. Without mail and Telegram keys letters wait in melt.outbox
 // The files of a folder (STATIC) are served too, so that the admin page and the game can be tried from one address.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import postgres from 'postgres'; import { server } from './supabase/functions/melt/core.js';
 export async function start(env = process.env) {
