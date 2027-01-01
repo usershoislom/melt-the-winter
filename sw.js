@@ -4,7 +4,7 @@ const BOX = 'melt-files', here = f => new URL(f, self.registration.scope).href;
 self.addEventListener('install', () => self.skipWaiting());
 // Up to version 1.8 every release kept a copy of its own, and a page opened from it would still be the old one: it is opened anew, once.
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  const old = (await caches.keys()).filter(k => k.startsWith('melt-files-')); await Promise.all(old.map(k => caches.delete(k))); await self.clients.claim();
+  const old = (await caches.keys()).filter(k => k.startsWith('melt-files-')); await Promise.all([...old, 'melt-voice-1'].map(k => caches.delete(k))); await self.clients.claim();
   if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
 })()));
 
