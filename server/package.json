@@ -1,0 +1,7 @@
+{
+  "name": "melt-support-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node local.mjs", "test": "node --test \"test/*.mjs\"" },
+  "dependencies": { "postgres": "3.4.7" }
+}
