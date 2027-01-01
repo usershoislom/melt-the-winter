@@ -3,7 +3,7 @@
 Plain scripts, no build step. Open `index.html` from any web server or a WebView.
 
 - Works offline: no outside addresses, three.js 0.188 and the font are in this folder.
-- Load order: load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-voice.js, sounds.js, takes.js, sound.js, voice-words.js, voice.js, math.js, voice-tasks.js, ui.js, quiz.js, quiz-voice.js, family.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
+- Load order: load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, offer.js, family.js, welcome.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
 - How it gets to the child (since 1.9). `load.js` runs first and fetches only what the first picture needs: the figures of the child's world and hero; the bar under the snowflake shows how far it is. The rest comes one file after another while the child plays. `build.py` puts the code of each page into one file, packs everything with gzip by itself (some connections do not pack), gives files names that change with their contents (folder `f/`) and writes `load.js` into the page. `shell/web/sw.js` keeps what comes and, when the game says that nothing is needed at once any more, saves the rest for playing without the internet. A first visit needs about 0.6 MB, everything together is 3.5 MB (was 17 MB).
 - Figures are in packs, `models/*.bin`: `core` always, `world0` to `world3` what a world shows at once, `goods0` to `goods3` its better tools, animals and buildings, `heroes`, `extra` (shop, finds, helpers), `home`. `MODELS(name)` may be called at any time: a figure whose pack is still on its way is empty and fills in by itself. Pictures of figures wait for the pack. `MODELS.with([packs])` waits, `unveil()` in `game.js` keeps the loading sign until the world is there.
 - `three.global.js` holds only the parts of three.js that the game uses. After using something new of `THREE`: `cd libs && npm install && node build.mjs`. The same `npm install` lets `build.py` shorten the code; without it the build works too, a little bigger.
@@ -38,21 +38,23 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - English is the default. Also: Spanish (es), French (fr), Brazilian Portuguese (pt), Russian (ru). The choice is in the settings and in the grown-ups' area.
 - On a device set to one of those languages the game asks once; `navigator.languages` must show the device languages.
 - A new language: copy `text-es.js`, translate every key, add a part to `text-family.js` and to `text-names.js` (short names under the pictures), add the script to index.html and a line to `LANGS` in ui.js.
-- Tasks have no words to read, except the reading task. Voice tasks are off until a grown-up turns them on.
+- Tasks have no words to read, except the reading task.
 
-## Voice tasks
+## Grown-ups, children and codes (since 2.1)
 
-- Seven tasks (`ALOUD` in `math.js`): say a number, count aloud, name a picture, find what begins with a letter, say the alphabet, read a word, say the answer of a sum. `voice-tasks.js` makes them, `quiz-voice.js` shows them, `text-voice.js` has the words for grown-ups. Every one can be answered by touch as well.
-- `voice.js` opens the microphone while the child answers and hands the sound to `voice/worker.js` (Vosk, compiled to WebAssembly). Nothing is stored or sent. The recogniser only ever chooses from the short list of words of the task.
-- `voice/<language>.bin` are Vosk's small models cut down to the words in `voice-words.js` by `art/voice.py`. A new word there means building the model again. Licences: `voice/NOTICE.md`.
-- In the browser the model of the chosen language is fetched once and kept in the cache `melt-voice-1`; it is not part of the offline list. In the app it is there from the start.
+- `welcome.js` is the first setup, made by a grown-up in short windows with an answer already chosen in each: language, child and age, tasks, time and tasks a day, reward, PIN, where to find what. `setup(steps, end, from)` runs any list of steps: the same windows serve for one more child and for families that played before 2.1 (offered once, `F.set`, `F.later`).
+- Tasks of a child: `S.focus` holds up to five skills chosen by the grown-up; empty means three skills by age (`advised` in `math.js`, in the order of `LADDER`). Tasks and chests take them in turn. A learned skill makes room for the next one, and the promised reward goes to `S.owed` until the grown-up marks it as given. `S.plan` still sets a skill for one part of an island.
+- `S.goal` is the number of tasks a day (shown in the task window), `DAYPRIZE` the coins for reaching it, `S.limit` the minutes a day. Time counts only while somebody plays: not on pause, not in the windows of the grown-ups, not after 90 seconds without a touch.
+- The door (`door()` in `family.js`): who plays, and the child's own four digits. Pause leads to it as well. While `shut` is true nothing runs and no time passes. Five wrong tries make the keys rest for 30 seconds, then longer each time, also after a new start. A forgotten code is set anew by a grown-up behind the PIN. `sessionStorage melt-in` tells the home island who came in.
+- This keeps children out of each other's games; it is not a safe. The codes stand in localStorage of the device and nowhere else.
+- Texts of all this: `text-parent.js`, five languages.
 
 ## The home island
 
 - `home.html` loads the shared scripts (three.js, models, art, props, icons, sound) and its own from `home/`: `models.js` figures only it uses (`art/home/`), `land.js` ground and dust, `world.js` what stands there and the prices, `tasks.js` picture tasks, `game.js` rules and saving, `ui.js` signs and sheets, `text.js` five languages.
 - It is open from the start: a tap on the house on the world map, or by boat (`HOME` in `sea.js`). The boat leads back to `index.html#sea`.
 - It borrows the child's save: coins, clothes, the boat and the minutes of the day are the same. Its own progress is `<key of the child>-home`.
-- The wrench opens a sheet for trying things out: time, coins, logs. Take it and the "Skip" button away before selling the game.
+- A sheet for trying things out (time, coins, logs) and the "Skip" button are hidden until a grown-up turns them on in the settings (`F.tests`).
 
 ## Figures and sounds
 
@@ -66,6 +68,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 
 ## Checks
 
-- `node test/tasks.mjs` makes 40,000 tasks of all kinds and levels, in all languages for the voice ones, and checks every answer.
+- `node test/tasks.mjs` makes 30,000 tasks of all kinds and levels and checks every answer.
+- `node test/family.js` goes through the setup of old families, codes, pause, time, goal and rewards.
 - `node test/play.js 0` plays an island to the end without drawing (0 to 11) and reports errors, foot sliding and leg stretch. `node test/sounds.js` checks turns, pitch and loudness.
 - `node test/home/story.js` plays the home island from the first tree to the second house, `node test/home/touch.js` uses real touches.

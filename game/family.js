@@ -12,6 +12,7 @@ function loadFamily(old) {
   if (!F?.kids?.length) F = { v: 1, pin: '', kids: [{ id: 1, name: '', photo: '', age: 7, key: FIRSTKEY }], cur: 1, sound: old?.sound ?? true, sounds: {}, vol: 2, soft: 1, lang: old?.lang || 'en', spoke: old?.spoke || 0 };
   // The sounds were made anew and softer: earlier choices point at sounds that are gone.
   if (!F.soft) { F.soft = 1; F.sounds = {}; F.vol = 2; }
+  for (const k of F.kids) if (k.photo && !/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(k.photo)) k.photo = '';   // only a picture we shrank ourselves
   delete F.voice;   // tasks said aloud are gone since 2.1
   // Islands that were open before there was a price stay open for the family.
   if (!F.owned) { const far = Math.max(0, ...F.kids.map(k => upgrade(store.get(k.key), k.age).open || 0)); F.owned = ISLES.map((_, i) => i).filter(i => i <= far); }

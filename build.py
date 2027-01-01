@@ -12,7 +12,11 @@ WEB, ANDROID, IOS = ROOT / 'web', ROOT / 'android/app/src/main/assets/game', ROO
 SKIP = {'README.md', 'SOUNDS.md'}
 PAGES = ('index.html', 'home.html')   # the game, and Pip's own island with the house
 
-WEB_HEAD = '''<meta name="theme-color" content="#b9d3e6">
+# The page may load and ask only its own files: nothing of the family can be sent anywhere, whatever gets into the page.
+GUARD = '''<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+'''
+WEB_HEAD = GUARD + '''<meta name="theme-color" content="#b9d3e6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Melt the Winter">
@@ -106,7 +110,7 @@ def lay(target, out, pages, head, keep=None):
 def main():
     files, pages = game_files()
     out, pages, version = bundle(pages)
-    lay(ANDROID, out, pages, '')
+    lay(ANDROID, out, pages, GUARD)
     lay(IOS, out, pages, '')
     extra = [SHELL / 'web/manifest.webmanifest', *sorted((SHELL / 'icons').glob('icon-*.png'))]
     lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png'], 'pages': ['./', 'home.html']})

@@ -13,7 +13,7 @@ TEXT.es = {
   win: '¡Volvió el verano!', stay: 'Dar un paseo', sure: 'Toca otra vez para borrar el avance',
   noGl: 'Esta página necesita gráficos 3D y están desactivados.',
   grown: 'Para adultos', names: ['Isla de Invierno', 'Isla de Otoño', 'Isla de Arena', 'Isla Lunar'], here: 'Estás aquí', go2: 'Ir allí', map: 'Mapa', album: 'Álbum', soundOn: 'Sonido activado', soundOff: 'Sonido apagado',
-  meadow: (n, c) => `${n}: ¡todo limpio! +${c}`, meadows: (a, b) => `Prados limpios: ${a} de ${b}`, wish: { meadow: 'Limpia un prado entero', chest: 'Abre cofres', pet: 'Libera a un amigo', pile: 'Salta en los montones', guest: 'Atrapa al fugitivo', job: 'Descarga en la fogata' }, wishDone: n => `¡Deseo cumplido! +${n}`,
+  meadow: (n, c) => `${n}: ¡todo limpio! +${c}`, meadows: (a, b) => `Prados limpios: ${a} de ${b}`, 
   starClear: 'Limpiar toda la isla', starFind: 'Encontrar a todos los amigos y cofres', starFix: 'Arreglar los tres edificios',
   pets: { bunny: 'Conejito', penguin: 'Pingüino', chick: 'Pollito', bear: 'Osito', pig: 'Cerdito', hedgehog: 'Erizo', owl: 'Búho', squirrel: 'Ardilla', turtle: 'Tortuga', frog: 'Rana', camel: 'Camello', parrot: 'Loro', crab: 'Cangrejo', elephant: 'Elefantito', monkey: 'Monito', zig: 'Zig', zag: 'Zag', bop: 'Bop', robot: 'Robot', starcat: 'Gato estelar' }, guests: ['Muñeco de nieve', 'Calabaza', 'Cactus', 'Estrellita'],
   sail: n => `Siguiente: ${n}`,
