@@ -41,7 +41,7 @@ const SPEAK = (() => {
     // Days and dates. Browsers do not know all our languages, and the Uzbek of most of them is the old spelling, so packs bring the names of the days.
     day: (d, l) => packs[l]?.['D.' + d.getDay()] || d.toLocaleDateString(LANGS[l][1], { weekday: 'short' }),
     date: (d, l, how) => inside(l) ? d.toLocaleDateString(LANGS[l][1], { day: 'numeric', month: how }) : `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`,
-    money: (n, l) => new Intl.NumberFormat(inside(l) ? LANGS[l][1] : 'en-US', { style: 'currency', currency: 'USD' }).format(n),
+    money: (n, l, currency = 'USD') => new Intl.NumberFormat(inside(l) ? LANGS[l][1] : 'en-US', { style: 'currency', currency }).format(n),
     mark: l => ICON['flag-' + l] ? icon('flag-' + l) : `<svg class="i" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="6" width="30" height="20" rx="3" fill="${LANGS[l][2].back}"/><text x="16" y="21.500" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${LANGS[l][2].sign}</text></svg>`,
     // The languages to choose from: the one of the device first, then English and the others by their own names.
     list: first => Object.keys(LANGS).sort((a, b) => (b === first) - (a === first) || (b === 'en') - (a === 'en') || LANGS[a][0].localeCompare(LANGS[b][0]))

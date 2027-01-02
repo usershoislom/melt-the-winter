@@ -131,16 +131,34 @@ def lay(target, out, pages, head, keep=None):
 
 
 def privacy():
-    """The page /privacy/ for Google Play and for parents: plain HTML without any script, made from the text that the game shows."""
+    """The pages /privacy/ for Google Play and for parents: plain HTML without any script, made from the texts that the game shows. The five languages of the code stand on
+    one page, every language that comes as a pack has its own, /privacy/<code>/. Returns {folder: html}."""
     text = (GAME / 'text-privacy.js').read_text('utf-8')
     data = json.loads(text[text.index('= {') + 2:].rstrip().rstrip(';'))
     langs = {k: v for k, v in data.items() if isinstance(v, dict)}
+    table = {k: (name, 'rtl: 1' in more) for k, name, more in re.findall(r"(\w+): \['([^']+)', '[^']+'(.*?)\](?=[,\n])", (GAME / 'lang.js').read_text('utf-8'))}
+    english = json.loads((GAME / 'lang/en.json').read_text('utf-8')); places = {}
+    for k, v in english.items():
+        places.setdefault(v, k)
     def part(head, lines):
         items = [f'<li>{x[2:]}</li>' if x.startswith('- ') else f'<p>{x}</p>' for x in lines]
         return f'<h2>{head}</h2>' + re.sub(r'(<li>.*</li>)', r'<ul>\1</ul>', ''.join(items))
-    nav = ' '.join(f'<a href="#{k}" lang="{k}">{v["name"]}</a>' for k, v in langs.items())
-    body = '\n'.join(f'<section id="{k}" lang="{k}"><h1>Melt It: {v["title"]}</h1><p class="since">{v["since"]}</p>{"".join(part(*p) for p in v["parts"])}<p><a href="mailto:{data["mail"]}">{data["mail"]}</a></p></section>' for k, v in langs.items())
-    return (SHELL / 'web/privacy.html').read_text('utf-8').replace('%NAV%', nav).replace('%BODY%', body)
+    def section(k, v):
+        return f'<section id="{k}" lang="{k}"{" dir=rtl" if table[k][1] else ""}><h1>Melt It: {v["title"]}</h1><p class="since">{v["since"]}</p>{"".join(part(*p) for p in v["parts"])}<p><a href="mailto:{data["mail"]}">{data["mail"]}</a></p></section>'
+    others = {}
+    for k in table:
+        if k not in langs:
+            words = json.loads((GAME / f'lang/{k}.json').read_text('utf-8'))
+            say = lambda x: [say(y) for y in x] if isinstance(x, list) else words.get(places.get(x, ''), x)
+            if 'P.title' in words:
+                others[k] = {'title': say(langs['en']['title']), 'since': say(langs['en']['since']), 'parts': say(langs['en']['parts'])}
+    page = (SHELL / 'web/privacy.html').read_text('utf-8')
+    def nav(up):
+        return ' '.join(f'<a href="{up + "#" + k if k in langs else (up or "./") + k + "/"}" lang="{k}">{table[k][0]}</a>' for k in [*langs, *others])
+    out = {'': page.replace('%NAV%', nav('')).replace('%BODY%', '\n'.join(section(k, v) for k, v in langs.items()))}
+    for k, v in others.items():
+        out[k] = page.replace('<html lang="en">', f'<html lang="{k}">').replace('%NAV%', nav('../')).replace('%BODY%', section(k, v))
+    return out
 
 
 def main():
@@ -158,8 +176,8 @@ def main():
     if SERVER:
         for n in ('help.html', 'help-page.js', 'help-text.js', 'owner.js'):
             (WEB / n).write_text((SHELL / 'web' / n).read_text('utf-8').replace('%SERVER%', HOST[0] if n == 'help.html' else SERVER), 'utf-8', newline='\n')
-    (WEB / 'privacy').mkdir()
-    (WEB / 'privacy/index.html').write_text(privacy(), 'utf-8', newline='\n')
+    for k, html in privacy().items():
+        (WEB / 'privacy' / k).mkdir(parents=True, exist_ok=True); (WEB / 'privacy' / k / 'index.html').write_text(html, 'utf-8', newline='\n')
     if '--moved' in sys.argv:
         (WEB / 'moved.js').write_text((SHELL / 'web/moved.js').read_text('utf-8').replace('%TO%', SITE), 'utf-8', newline='\n')
         for n in PAGES:

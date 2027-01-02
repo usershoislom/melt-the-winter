@@ -119,12 +119,16 @@ class Shop {
 
     private void shop(boolean ok, boolean known, Set<String> have, Set<String> pending) {
         try {
-            JSONObject prices = new JSONObject();
+            JSONObject prices = new JSONObject(), sums = new JSONObject();
+            String money = "USD";
             for (Map.Entry<String, ProductDetails> e : goods.entrySet()) {
                 ProductDetails.OneTimePurchaseOfferDetails offer = e.getValue().getOneTimePurchaseOfferDetails();
-                if (offer != null) prices.put(e.getKey(), offer.getFormattedPrice());
+                if (offer == null) continue;
+                prices.put(e.getKey(), offer.getFormattedPrice());
+                sums.put(e.getKey(), offer.getPriceAmountMicros());
+                money = offer.getPriceCurrencyCode();
             }
-            tell.accept(new JSONObject().put("kind", "shop").put("ok", ok).put("known", known).put("prices", prices).put("owned", new JSONArray(have)).put("pending", new JSONArray(pending)).toString());
+            tell.accept(new JSONObject().put("kind", "shop").put("ok", ok).put("known", known).put("prices", prices).put("sums", sums).put("money", money).put("owned", new JSONArray(have)).put("pending", new JSONArray(pending)).toString());
         } catch (JSONException e) { Log.e("Melt", "shop", e); }
     }
 

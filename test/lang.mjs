@@ -1,6 +1,7 @@
 // The languages that are loaded only when chosen (game/lang/*.json) against the English words of the game.
 //   node test/lang.mjs            checks every pack: what is missing, what changed in English since, places for numbers, letters of the alphabet task
 //   node test/lang.mjs --list     prints the English lines with their keys, for a translator
+//   node test/lang.mjs --fill     writes into every pack the lines of the home island that the game has too (that page does not load the words of the game)
 //   node test/lang.mjs --snap     after translating: remembers the English lines the packs were made from (game/lang/en.json)
 // A line that is missing in a pack is shown in English, so a new English text never breaks a language.
 import fs from 'fs';
@@ -16,14 +17,16 @@ const DEAD = /^T\.(on\.\d\.)?(zones|startKeys|barrel|why|almost|winText|away|sto
 const lines = {}; const walk = (o, p) => { for (const k in o) { const v = o[k], at = `${p}.${k}`; if (v && typeof v === 'object') walk(v, at); else if (v !== '' && !DEAD.test(at)) lines[at] = typeof v === 'function' ? String(v) : v; } }; for (const r in roots) walk(roots[r], r);
 // The same English words need their own translation where they mean something else.
 const OWN = /^F\.hReply$|^F\.hAbout\.tasks$/, once = {}, seen = new Set(); for (const [k, v] of Object.entries(lines)) if (OWN.test(k) || !seen.has(v)) { seen.add(v); once[k] = v; }
+const firstOf = {}; for (const [k, v] of Object.entries(once)) firstOf[v] ??= k; const twins = Object.fromEntries(Object.entries(lines).filter(([k, v]) => k.startsWith('H.') && !once[k]).map(([k, v]) => [k, firstOf[v]]));
 const arg = process.argv[2], file = f => new URL('lang/' + f, game), json = f => JSON.parse(fs.readFileSync(file(f), 'utf8'));
 if (arg === '--list') { Object.entries(once).forEach(([k, v], i) => console.log(`${i}\t${k}\t${v}`)); process.exit(); }
+if (arg === '--fill') { for (const l of Object.keys(LANGS).filter(l => !TEXT[l])) { const w = json(l + '.json'); for (const [k, from] of Object.entries(twins)) if (w[from]) w[k] = w[from]; fs.writeFileSync(file(l + '.json'), JSON.stringify(w, null, 0).replace(/","/g, '",\n"') + '\n'); } process.exit(); }
 if (arg === '--snap') { fs.writeFileSync(file('en.json'), JSON.stringify(once, null, 1) + '\n'); process.exit(); }
-let bad = 0; const old = json('en.json'), fail = (...m) => { bad++; console.log(...m); };
-const changed = Object.keys(once).filter(k => old[k] !== once[k]); if (changed.length) fail(`English changed since the packs were made: ${changed.join(' ')}`);
+let bad = 0; for (const k in twins) once[k] = lines[k]; const old = json('en.json'), fail = (...m) => { bad++; console.log(...m); };
+const changed = Object.keys(once).filter(k => !twins[k] && old[k] !== once[k]); if (changed.length) fail(`English changed since the packs were made: ${changed.join(' ')}`);
 for (const l of Object.keys(LANGS).filter(l => !TEXT[l])) {
   let w; try { w = json(l + '.json'); } catch (e) { fail(l, 'no pack:', e.message); continue; }
-  const gone = Object.keys(w).filter(k => !once[k] && !/^(letters|D\.)/.test(k)), miss = Object.keys(once).filter(k => !w[k]); if (gone.length) fail(l, 'not needed any more:', gone.join(' ')); if (miss.length) fail(l, `missing ${miss.length}:`, miss.join(' '));
+  const gone = Object.keys(w).filter(k => !once[k] && !/^(letters|D\.)/.test(k)), miss = Object.keys(once).filter(k => !w[k]); if (gone.length) fail(l, 'not needed any more:', gone.join(' ')); if (miss.length) fail(l, `missing ${miss.length}:`, miss.slice(0, 12).join(' '), miss.length > 12 ? '…' : '');
   for (const k in once) if (w[k]) { const want = [...new Set([...once[k].matchAll(/=>/g)].length ? [...once[k].slice(once[k].indexOf('=>')).matchAll(/\$\{(\w+)\}/g)].map(m => m[1]) : [])].map(a => once[k].split('=>')[0].replace(/[()\s]/g, '').split(',').indexOf(a)).sort().join(), has = [...new Set([...w[k].matchAll(/\{(\d)[|}]/g)].map(m => m[1]))].sort().join(); if (want !== has) fail(l, k, `numbers: wanted ${want}, has ${has}:`, w[k]); if (/^- /.test(once[k]) !== /^- /.test(w[k])) fail(l, k, 'the list sign'); if (/[<>&]/.test(w[k]) && !/[<>&]/.test(once[k])) fail(l, k, 'signs of HTML'); }
   for (let i = 0; i < 7; i++) if (!w['D.' + i]) fail(l, 'no name for the day', i);
   SPEAK.put(l, w); if (!LETTERS[l]) { fail(l, 'no letters'); continue; }

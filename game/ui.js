@@ -75,12 +75,13 @@ function hud() {
   set('fill', fill, v => { $('ring').setAttribute('stroke-dasharray', `${v} 101`); $('packNum').textContent = v + '%'; $('pack').classList.toggle('full', stuffed); $('pack').setAttribute('aria-label', T.packed(v)); });
   const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); if (shots[v]) $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
+  set('isles', S.tut >= 3 && OFFERS.some, v => { $('islesBtn').hidden = !v; });
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
 }
 function labels() {
   // A language whose words are still on their way is English until they come.
   const l = SPEAK.has(S.lang) ? S.lang : 'en', t = TEXT[l], f = FAMILY[l], s = NAMES[l]; for (const id of ['sheet', 'toast']) $(id).dir = SPEAK.rtl(l) ? 'rtl' : 'ltr'; T = { ...t, ...(STORE ? { title: 'Melt It' } : {}), ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = l === 'uz' ? 'uz-Latn' : l; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
-  for (const [id, i, name, cap] of [['pauseBtn', 'pause', T.pause, T.pause], ['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
+  for (const [id, i, name, cap] of [['pauseBtn', 'pause', T.pause, T.pause], ['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['islesBtn', 'boat', OFFERS.cap, OFFERS.cap], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
   $('miniMap').setAttribute('aria-label', T.map); drawMini.open = undefined;
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }
@@ -170,7 +171,7 @@ function map(which = mapView) {
 }
 // Friends, treasures, stars of skills and the honour board. The unknown ones are only shadows.
 const isPet = k => 'pet.' + k in MODEL_HEAD;
-const SKILLSIGN = { add10: '3 + 2', add20: '8 + 7', sub20: '15 − 6', add100: '34 + 25', sub100: '72 − 38', groups: '3 × 4', times: '7 × 8', divide: '12 ÷ 3', chain: '9 + 4 − 5', compare: '5 &lt; 8', row: '2 4 6 ?', letter: 'A B C', scales: '● = 3' };
+const SKILLSIGN = { add10: '3 + 2', add20: '8 + 7', sub20: '15 − 6', add100: '34 + 25', sub100: '72 − 38', groups: '3 × 4', times: '7 × 8', divide: '12 ÷ 3', chain: '9 + 4 − 5', compare: '5 &lt; 8', row: '2 4 6 ?', get letter() { return [...(LETTERS[S.lang] || LETTERS.en)].slice(0, 3).join(' '); }, scales: '● = 3' };
 const BOOK = {
   friends: () => { const all = ISLES.flatMap((w, i) => [...w.loot.filter(l => isPet(l[0])).map(l => [l[0], 'pet.' + l[0], T.pets[l[0]], i]), ...(i % 3 ? [] : [['g' + w.w, 'guest.' + w.w, T.guests[w.w], i]]), [w.build + i, w.looks[w.build], (TEXT[S.lang] || TEXT.en).on[w.w].tabs?.[w.build] || (TEXT[S.lang] || TEXT.en).tabs[w.build], i]]); return `<div class="count">${icon('heart')}${all.filter(a => S.met.includes(a[0])).length} / ${all.length}</div><div class="stickers">${all.filter(a => a[3] <= S.open || a[3] === S.isle).map(([id, look, name]) => { const on = S.met.includes(id); return `<div class="${on ? 'on' : ''}">${pic(look, on ? '' : 'dark')}<b>${on ? name : '?'}</b></div>`; }).join('')}</div>`; },
   treasures: () => `<div class="count">${pic('gift', 'mini')}${FINDS.filter(k => S.finds[k]).length} / ${FINDS.length} ${icon('arrow')}+${SETPRIZE}${icon('coin')}</div><div class="stickers">${FINDS.map(k => `<div class="${S.finds[k] ? 'on' : ''}">${pic('find.' + k, S.finds[k] ? '' : 'dark')}${S.finds[k] > 1 ? `<u>${S.finds[k]}</u>` : ''}<b>${S.finds[k] ? T.finds[k] : '?'}</b></div>`).join('')}</div>`,

@@ -351,7 +351,7 @@ function controls() {
   });
   $('veil').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { SOUND.wake(); ACT[b.dataset.act](b.dataset, b); } });
   $('veil').addEventListener('submit', familySubmit); $('veil').addEventListener('input', familyInput); $('veil').addEventListener('change', familyInput);
-  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['pauseBtn', () => door(true)], ['photoBtn', () => PHOTO.snap()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
+  for (const [id, f] of [['mapBtn', () => map('world')], ['miniMap', () => map('world')], ['fold', () => { S.fold = !S.fold; }], ['bookBtn', () => album()], ['menuBtn', menu], ['pauseBtn', () => door(true)], ['photoBtn', () => PHOTO.snap()], ['islesBtn', () => OFFERS.open()], ['shopBtn', () => shop('gear')], ['pack', () => shop('gear')]]) $(id).onclick = () => { SOUND.wake(); if (id === 'pack' && S.tut < 9) return; SOUND.play('button'); f(); };
   for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
   // After ten minutes out of sight somebody else may hold the phone: the door asks who plays.
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); leftAt = Date.now(); } else { touched = performance.now(); if (Date.now() - leftAt > DOORAFTER && $('veil').hidden && (F.kids.length > 1 || kid().code)) door(); } }); addEventListener('pagehide', save);
