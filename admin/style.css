@@ -25,3 +25,5 @@ dialog{border:0;border-radius:16px;padding:18px;background:var(--card);color:var
 @media(max-width:560px){main{padding:12px 10px 50px}.card{padding:13px}.say{margin-right:14px}.say.us{margin-left:14px}}
 .two{align-items:start}.warnbox+.warnbox,p+.warnbox{margin-top:8px}.card .card{margin-top:14px}td .row{flex-wrap:nowrap}td button{min-height:32px;padding:3px 10px;font-size:14px}
 [hidden]{display:none!important}
+.shop{display:grid;gap:16px}.shop>*{min-width:0}.shop .save{position:sticky;top:60px;z-index:4}.shop input.price{width:84px}.shop .sale{margin-top:8px}.shop .steps{padding-left:20px;margin:6px 0}.shop .steps li{margin:4px 0}.tune{display:grid;gap:4px;max-width:230px}.codes{font-size:20px;letter-spacing:1px}.shop .row.mid button{min-height:34px;padding:4px 12px}
+.shop label{max-width:100%;min-width:0;grid-template-columns:minmax(0,auto)}.shop .mid+.scroll,.shop .row+.scroll{margin-top:8px}.shop .row+.row{margin-top:8px}
