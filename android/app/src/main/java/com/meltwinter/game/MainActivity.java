@@ -193,6 +193,14 @@ public class MainActivity extends Activity {
         /** Opens the payment window of Google Play for one product. */
         @JavascriptInterface public void buy(String id) { runOnUiThread(() -> shop.buy(id)); }
 
+        /** A parent writes to the makers of the game in their own mail app. Nothing is sent before they press the button there. */
+        @JavascriptInterface public void mail(String to, String subject, String text) {
+            runOnUiThread(() -> {
+                Uri letter = Uri.parse("mailto:" + to + "?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(text));
+                try { startActivity(new Intent(Intent.ACTION_SENDTO, letter)); } catch (ActivityNotFoundException e) { Log.w("Melt", "no mail app"); }
+            });
+        }
+
         @JavascriptInterface public String insets() { return insets; }
 
         @JavascriptInterface public synchronized String load() {

@@ -1,7 +1,7 @@
 // The languages that are loaded only when chosen (game/lang/*.json) against the English words of the game.
 //   node test/lang.mjs            checks every pack: what is missing, what changed in English since, places for numbers, letters of the alphabet task
 //   node test/lang.mjs --list     prints the English lines with their keys, for a translator
-//   node test/lang.mjs --fill     writes into every pack the lines of the home island that the game has too (that page does not load the words of the game)
+//   node test/lang.mjs --fill     writes into every pack the lines of the home island and of the photo window that the game has too (that page does not load the words of the game)
 //   node test/lang.mjs --snap     after translating: remembers the English lines the packs were made from (game/lang/en.json)
 // A line that is missing in a pack is shown in English, so a new English text never breaks a language.
 import fs from 'fs';
@@ -17,7 +17,7 @@ const DEAD = /^T\.(on\.\d\.)?(zones|startKeys|barrel|why|almost|winText|away|sto
 const lines = {}; const walk = (o, p) => { for (const k in o) { const v = o[k], at = `${p}.${k}`; if (v && typeof v === 'object') walk(v, at); else if (v !== '' && !DEAD.test(at)) lines[at] = typeof v === 'function' ? String(v) : v; } }; for (const r in roots) walk(roots[r], r);
 // The same English words need their own translation where they mean something else.
 const OWN = /^F\.hReply$|^F\.hAbout\.tasks$/, once = {}, seen = new Set(); for (const [k, v] of Object.entries(lines)) if (OWN.test(k) || !seen.has(v)) { seen.add(v); once[k] = v; }
-const firstOf = {}; for (const [k, v] of Object.entries(once)) firstOf[v] ??= k; const twins = Object.fromEntries(Object.entries(lines).filter(([k, v]) => k.startsWith('H.') && !once[k]).map(([k, v]) => [k, firstOf[v]]));
+const firstOf = {}; for (const [k, v] of Object.entries(once)) firstOf[v] ??= k; const twins = Object.fromEntries(Object.entries(lines).filter(([k, v]) => /^[HC]\./.test(k) && !once[k]).map(([k, v]) => [k, firstOf[v]]));
 const arg = process.argv[2], file = f => new URL('lang/' + f, game), json = f => JSON.parse(fs.readFileSync(file(f), 'utf8'));
 if (arg === '--list') { Object.entries(once).forEach(([k, v], i) => console.log(`${i}\t${k}\t${v}`)); process.exit(); }
 if (arg === '--fill') { for (const l of Object.keys(LANGS).filter(l => !TEXT[l])) { const w = json(l + '.json'); for (const [k, from] of Object.entries(twins)) if (w[from]) w[k] = w[from]; fs.writeFileSync(file(l + '.json'), JSON.stringify(w, null, 0).replace(/","/g, '",\n"') + '\n'); } process.exit(); }

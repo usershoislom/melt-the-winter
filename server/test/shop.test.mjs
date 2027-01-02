@@ -19,7 +19,7 @@ const digits = o => otpAt(o, Math.floor(Date.now() / 30000)), boss = await call(
 const change = async (f, note = '') => { const r = await A('shop'), v = copy(r.v); f(v); return A('shopSave', { base: r.id, v, note }); }, soon = ms => new Date(Date.now() + ms).toISOString(), H = 36e5;
 
 test('before anything is saved the first prices count, and the game needs no name to ask', async () => {
-  const r = await call('shop'); assert.equal(r.id, 0); assert.deepEqual(r.free, [0]); assert.deepEqual(r.lots.map(l => [sku(l.isles), l.usd]), [['isles_2_3', 399], ['isles_4_5_6', 599], ['isles_7_8_9', 599], ['isles_10_11_12', 599], ['isles_2_3_4_5_6_7_8_9_10_11_12', 1699]]); assert.equal(FIRST.lots.reduce((n, l) => n + l.usd, 0), 2196 + 1699); assert.equal(r.gift, null);
+  const r = await call('shop'); assert.equal(r.id, 0); assert.deepEqual(r.free, [0]); assert.deepEqual(r.lots.map(l => [sku(l.isles), l.usd]), [['isles_2_3', 399], ['isles_4_5_6', 599], ['isles_7_8_9', 599], ['isles_10_11_12', 599], ['isles_2_3_4_5_6_7_8_9_10_11_12', 1699], ['isles_2', 100]]); assert.equal(FIRST.lots.reduce((n, l) => n + l.usd, 0), 2196 + 1699 + 100); assert.deepEqual(r.lots.filter(l => l.check).map(l => sku(l.isles)), ['isles_2']); assert.equal(r.gift, null);
 });
 test('a changed shop reaches the game; slips do not', async () => {
   assert.equal((await change(v => { v.lots[0].usd = 299; v.news = { en: 'Hello', ru: 'Привет' }; }, 'дешевле')).status, 200); const r = await call('shop'); assert.equal(r.lots[0].usd, 299); assert.equal(r.news.ru, 'Привет');
@@ -35,6 +35,14 @@ test('a sale and a gift for everybody begin and end by themselves', async () => 
 });
 test('by hand: the page says what to do in the Play Console until it is done', async () => {
   let r = await A('shop'); assert.equal(r.google, false); const p = r.products.find(x => x.sku === 'isles_2_3'); assert.deepEqual(p.want, { usd: 299, on: true }); assert.equal(p.done, null); assert.equal((await A('shopDone', { sku: 'isles_2_3', usd: 298, on: true })).status, 409); assert.equal((await A('shopDone', { sku: 'isles_2_3', usd: 299, on: true })).status, 200); r = await A('shop'); assert.deepEqual(r.products.find(x => x.sku === 'isles_2_3').done, { usd: 299, on: true }); assert.equal((await A('shopTest')).ok, false);
+});
+test('the steps of purchases are only counted, and nothing else is kept', async () => {
+  const send = (list, more) => call('step', { ver: '2.3', list, ...more }); await send([{ s: 'open' }, { s: 'tap', k: 'isles_2_3' }, { s: 'fail', k: 'isles_2_3', c: 12, name: 'Anna' }]); await send([{ s: 'fail', k: 'isles_2_3', c: 12 }, { s: 'evil' }, { s: 'tap', k: 'isles_99; drop' }, null, { s: 'paid', k: 'isles_2', c: 1e9 }], { ver: '<b>' }); assert.equal((await send('x')).status, 200);
+  const r = (await A('shop')).steps.map(({ s, k, c, ver, n }) => [s, k, c, ver, n].join()).sort(); assert.deepEqual(r, ['fail,isles_2_3,12,2.3,1', 'fail,isles_2_3,12,?,1', 'open,,0,2.3,1', 'paid,isles_2,0,?,1', 'tap,,0,?,1', 'tap,isles_2_3,0,2.3,1']);
+  assert.equal((await sql`select count(*)::int n from melt.outbox where body like '%оплата не прошла%'`)[0].n, 1, 'the first failure of a day is told once'); assert.deepEqual((await sql`select column_name c from information_schema.columns where table_schema = 'melt' and table_name = 'step'`).map(x => x.c).sort(), ['c', 'd', 'k', 'last', 'n', 's', 'ver']);
+});
+test('a code for checking the payment shows the set for it, and cannot be given to everybody', async () => {
+  const g = await A('giftAdd', { what: { check: true }, uses: 2, n: 1 }); assert.equal((await call('gift', { code: g.codes[0], mark: 'a-random-word-of-a-game' })).check, true); assert.equal((await change(v => { v.gift = { check: true, from: soon(0), till: soon(H) }; })).error, 'gift');
 });
 test('with the key the server puts the prices into Google Play, and tries again after a failure', async () => {
   const app = server({ sql, env: { PLAY_KEY, PLAY_API: gurl } }), run = async () => { await calm(); await sql`update melt.play set due = now()`; for (let i = 0; i < 3; i++) await server({ sql, env: { PLAY_KEY, PLAY_API: gurl } }).chores(); };
