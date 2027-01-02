@@ -1,0 +1,9 @@
+{
+  // The site playmeltit.com. Built by publish_site.sh in the branch support; do not edit here.
+  "name": "playmeltit",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "html_handling": "none", "not_found_handling": "none" },
+  "routes": [{ "pattern": "playmeltit.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

@@ -30,7 +30,7 @@
 
 ### Переезд на playmeltit.com
 Прогресс хранится в браузере отдельно для каждого адреса, поэтому просто перенаправить старый адрес нельзя: дети начнут заново. Свой домен в настройках GitHub Pages тоже не ставить, он включает такое перенаправление.
-1. `python build.py` собирает игру для нового адреса (с `move.html`), её публикуют на Cloudflare.
+1. `./publish_site.sh` собирает игру для нового адреса (с `move.html`) и отправляет её в ветку `site`. Cloudflare следит за этой веткой и сам обновляет сайт. Настройки лежат в `shell/site/`. В `_headers` не убирать `Access-Control-Allow-Origin`: без него в админке не откроется копия игры.
 2. `python build.py --moved` собирает ту же игру для старого адреса: поверх неё окно «Игра переехала», которое одним нажатием передаёт сохранения из окна в окно. Её публикует `gh-pages`, и старый адрес остаётся работать.
 3. Проверка: `node test/move.js`.
 5. Android, из Git Bash: увеличить `versionCode` и `versionName` в `android/app/build.gradle`, затем `source android/env.sh && cd android && ./gradlew assembleRelease`. APK появится в `android/app/build/outputs/apk/release/`.
