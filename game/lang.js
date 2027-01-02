@@ -3,7 +3,9 @@
 //   code: [own name, locale, { rtl: read from right to left, sign: a letter for the picture where no flag fits, back: the colour behind it }]
 const LANGS = {
   en: ['English', 'en-US'], es: ['Español', 'es-US'], fr: ['Français', 'fr-FR'], pt: ['Português', 'pt-BR'], ru: ['Русский', 'ru-RU'],
-  uz: ['Özbekça', 'uz-UZ'], ar: ['العربية', 'ar', { rtl: 1, sign: 'ع', back: '#1f8a5b' }], kk: ['Қазақша', 'kk-KZ'], ky: ['Кыргызча', 'ky-KG'], tg: ['Тоҷикӣ', 'tg-TJ'], tk: ['Türkmençe', 'tk-TM']
+  uz: ['Özbekça', 'uz-UZ'], ar: ['العربية', 'ar', { rtl: 1, sign: 'ع', back: '#1f8a5b' }], kk: ['Қазақша', 'kk-KZ'], ky: ['Кыргызча', 'ky-KG'], tg: ['Тоҷикӣ', 'tg-TJ'], tk: ['Türkmençe', 'tk-TM'],
+  tr: ['Türkçe', 'tr-TR'], az: ['Azərbaycanca', 'az-AZ'], de: ['Deutsch', 'de-DE'], it: ['Italiano', 'it-IT'], pl: ['Polski', 'pl-PL'], uk: ['Українська', 'uk-UA'], id: ['Bahasa Indonesia', 'id-ID'], vi: ['Tiếng Việt', 'vi-VN'], ja: ['日本語', 'ja-JP'],
+  zh: ['中文', 'zh-CN', { sign: '文', back: '#d0303a' }], ko: ['한국어', 'ko-KR', { sign: '한', back: '#2f6fb8' }], hi: ['हिन्दी', 'hi-IN', { sign: 'अ', back: '#e07a1f' }], fa: ['فارسی', 'fa-IR', { rtl: 1, sign: 'ف', back: '#2f8a7a' }]
 };
 const SPEAK = (() => {
   const packs = {}, made = {}, inside = l => ['en', 'es', 'fr', 'pt', 'ru'].includes(l), isGame = typeof FAMILY !== 'undefined';
