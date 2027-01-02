@@ -5,7 +5,9 @@ const LANGS = {
   en: ['English', 'en-US'], es: ['Español', 'es-US'], fr: ['Français', 'fr-FR'], pt: ['Português', 'pt-BR'], ru: ['Русский', 'ru-RU'],
   uz: ['Özbekça', 'uz-UZ'], ar: ['العربية', 'ar', { rtl: 1, sign: 'ع', back: '#1f8a5b' }], kk: ['Қазақша', 'kk-KZ'], ky: ['Кыргызча', 'ky-KG'], tg: ['Тоҷикӣ', 'tg-TJ'], tk: ['Türkmençe', 'tk-TM'],
   tr: ['Türkçe', 'tr-TR'], az: ['Azərbaycanca', 'az-AZ'], de: ['Deutsch', 'de-DE'], it: ['Italiano', 'it-IT'], pl: ['Polski', 'pl-PL'], uk: ['Українська', 'uk-UA'], id: ['Bahasa Indonesia', 'id-ID'], vi: ['Tiếng Việt', 'vi-VN'], ja: ['日本語', 'ja-JP'],
-  zh: ['中文', 'zh-CN', { sign: '文', back: '#d0303a' }], ko: ['한국어', 'ko-KR', { sign: '한', back: '#2f6fb8' }], hi: ['हिन्दी', 'hi-IN', { sign: 'अ', back: '#e07a1f' }], fa: ['فارسی', 'fa-IR', { rtl: 1, sign: 'ف', back: '#2f8a7a' }]
+  zh: ['中文', 'zh-CN', { sign: '文', back: '#d0303a' }], ko: ['한국어', 'ko-KR', { sign: '한', back: '#2f6fb8' }], hi: ['हिन्दी', 'hi-IN', { sign: 'अ', back: '#e07a1f' }], fa: ['فارسی', 'fa-IR', { rtl: 1, sign: 'ف', back: '#2f8a7a' }],
+  nl: ['Nederlands', 'nl-NL'], ro: ['Română', 'ro-RO'], cs: ['Čeština', 'cs-CZ'], hu: ['Magyar', 'hu-HU'], el: ['Ελληνικά', 'el-GR'], sv: ['Svenska', 'sv-SE'], ms: ['Bahasa Melayu', 'ms-MY'], tl: ['Filipino', 'fil-PH'], th: ['ไทย', 'th-TH'], bn: ['বাংলা', 'bn-BD'],
+  sw: ['Kiswahili', 'sw-KE', { sign: 'Sw', back: '#3a7d3a' }], ur: ['اردو', 'ur-PK', { rtl: 1, sign: 'ٹ', back: '#2a6e4a' }]
 };
 const SPEAK = (() => {
   const packs = {}, made = {}, inside = l => ['en', 'es', 'fr', 'pt', 'ru'].includes(l), isGame = typeof FAMILY !== 'undefined';
