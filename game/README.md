@@ -49,8 +49,11 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - This keeps children out of each other's games; it is not a safe. The codes stand in localStorage of the device and nowhere else.
 - Texts of all this: `text-parent.js`, five languages.
 
-## Help from support
-- `link.js` runs before everything else and is the only place that talks to the internet; with an empty `SERVER` nothing of this exists. Without a parent's yes in the game and in the e-mail nothing is sent.
+## The parent's account and help from support
+- The account belongs to the parent: an e-mail address and six digits from a letter, no password. The child never signs in. It is offered in the first setup ("Already playing on another device?" under the first child, and a window of its own later), can always be skipped, and lives in the grown-ups' area under "Account".
+- One account has up to ten devices with the same children. `take()` in `link.js` puts saves of other devices on this one, `gather()` joins an account (the game opens anew and `signedIn()` in `welcome.js` asks for the names, which are never sent). If two devices played at once, the server keeps the save that got further (`further()` in `saves.js`) and the other one goes to the earlier saves.
+- With an account the number of a new child is drawn by chance (`LINK.number`), so never count on 1, 2, 3.
+- `link.js` runs before everything else and is the only place that talks to the internet; with an empty `SERVER` nothing of this exists. Before the digits or the link from the e-mail are used, only the address is sent.
 - What leaves the device is decided by `strip()` there and by `KEYS` in `server/supabase/functions/melt/saves.js`. Names, photos, codes, the PIN, `reward`, `own` and `owed` never do. A new field of the save must be added to `KEYS` by hand.
 - A repair is a function in `DO` (`link.js`), a rule in `OPS` (`saves.js`), and words in `admin/words.js` and `text-help.js`. `help.js` carries it out when no window is open.
 - A save that fails to start twice is replaced by the last good one (`melt-good`; the bad one is kept in `melt-bad`), also without a server. `melt-run` tells whether the game was torn away.
@@ -76,7 +79,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 ## Checks
 
 - `node test/tasks.mjs` makes 30,000 tasks of all kinds and levels and checks every answer.
-- `node test/help.js` and `node test/admin.js` try help from support with a local server, see `server/README.md`.
+- `node test/help.js` and `node test/admin.js` try the account, several devices and help from support with a local server, see `server/README.md`.
 - `node test/family.js` goes through the setup of old families, codes, pause, time, goal and rewards.
 - `node test/play.js 0` plays an island to the end without drawing (0 to 11) and reports errors, foot sliding and leg stretch. `node test/sounds.js` checks turns, pitch and loudness.
 - `node test/home/story.js` plays the home island from the first tree to the second house, `node test/home/touch.js` uses real touches.

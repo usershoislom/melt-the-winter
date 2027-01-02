@@ -31,13 +31,14 @@ function drawSetup(stay) {
   const keys = skip => `${digitBox(pad.v)}${DIGITS()}<div class="goon">${WZ.at ? `<button class="soft prev" data-act="wBack" aria-label="${T.sBack}">${icon('arrow')}</button>` : ''}<button class="big" id="padOk" data-act="padOk"${pad.v.length === 4 ? '' : ' disabled'}>${T.sNext}${icon('arrow')}</button></div><button class="soft" data-act="wSkip">${skip}</button>`;
   const page = {
     lang: () => `<h2 class="mid">${icon('globe')}</h2><div class="flags">${Object.keys(LANGS).map(k => `<button data-act="wLang" data-k="${k}" lang="${k}" aria-pressed="${k === (F.spoke ? F.lang : native)}">${icon('flag-' + k)}<b>${LANGS[k][0]}</b></button>`).join('')}</div>`,
-    kid: () => `<h2>${T.sKid}</h2><form class="naming" data-form="hi"><input id="hiIn" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="${T.name}" value="${esc(WZ.k.name)}"><button type="button" class="dice" data-act="hiDice" aria-label="${T.hiDice}">${icon('dice')}</button></form><p class="small">${T.sKidNote}</p><h4>${T.age}</h4><div class="picks ages">${[4, 5, 6, 7, 8, 9, 10].map(a => `<button data-act="age" data-i="${a}" aria-pressed="${WZ.k.age === a}"><b>${a}</b></button>`).join('')}</div>${next}`,
+    kid: () => `<h2>${T.sKid}</h2><form class="naming" data-form="hi"><input id="hiIn" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="${T.name}" value="${esc(WZ.k.name)}"><button type="button" class="dice" data-act="hiDice" aria-label="${T.hiDice}">${icon('dice')}</button></form><p class="small">${T.sKidNote}</p><h4>${T.age}</h4><div class="picks ages">${[4, 5, 6, 7, 8, 9, 10].map(a => `<button data-act="age" data-i="${a}" aria-pressed="${WZ.k.age === a}"><b>${a}</b></button>`).join('')}</div>${next}${WZ.from === 'first' && WZ.at === 1 ? HELP.have() : ''}`,
+    meet: () => `<h2>${T.hMeet}</h2><div class="kidrow">${avatar(WZ.k, 'large')}<div><b>${T.age}: ${WZ.k.age}</b><span>${T.boardLine(starsOf(WZ.s), WZ.s.jobs, islesOf(WZ.s))}</span></div></div><form class="naming" data-form="hi"><input id="hiIn" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="${T.name}" placeholder="${T.name}" value="${esc(WZ.k.name)}"></form><p class="small">${T.hMeetNote}</p>${next}`,
     tasks: () => `<h2>${T.sTasks(esc(kidName(WZ.k)))}</h2><p>${T.sTasksNote(WZ.k.age)}</p>${focusBox(WZ.s, WZ.k, wideFocus)}<p class="small">${T.sAuto}</p>${next}`,
     time: () => `<h2>${T.sTime}</h2><h4>${icon('clock')}${T.limit}</h4>${limitBox(WZ.s)}<p class="small">${T.sTimeNote}</p><h4>${icon('learn')}${T.perDay}</h4>${goalBox(WZ.s)}<p class="small">${T.perDayNote(DAYPRIZE)}</p>${next}`,
     reward: () => `<h2>${T.sReward}</h2><p>${T.sRewardNote}</p>${rewardBox(WZ.s, 6)}${next}`,
     pin: () => `<h2>${T.sPin}</h2><p>${T.sPinNote}</p>${keys(T.sPinLater)}`,
     code: () => `<h2>${T.codeFor(esc(kidName(WZ.k)))}</h2><p>${T.codeNote}</p>${keys(T.codeLater)}`,
-    help: HELP.step,
+    help: HELP.step, enter: HELP.come,
     where: () => `${wherePage()}${WZ.from === 'first' ? `<button class="soft" data-act="wKid">${icon('plus')}${T.sAnother}</button>` : ''}<div class="goon"><button class="big" data-act="wNext">${WZ.from === 'area' ? icon('ok') : icon('play') + T.sGive}</button></div>`
   };
   sheet(`<div class="setupbar"><div class="steps3" role="img" aria-label="${WZ.at + 1} / ${n}">${WZ.steps.map((_, i) => `<i class="${i < WZ.at ? 'was' : i === WZ.at ? 'on' : ''}"></i>`).join('')}</div>${what === 'lang' ? '' : `<span>${icon('people')}${T.sBy}</span>`}</div>${page[what]()}`, 'setup', true);
@@ -51,6 +52,8 @@ function welcome() {
   const k = kid(); if (!k.name) k.name = nick(); if (k.anew === undefined) { k.anew = 1; S.limit = 60; S.goal = 10; }
   setup([['lang'], ...stepsOf(k), ['pin'], ...HELP.steps(), ['where']], () => { F.hi = F.set = F.offered = 1; saveF(); save(); handOver(); }, 'first');
 }
+// After signing in on a new device: the progress is here, the names, the PIN and the codes are not, because they never leave a device.
+function signedIn() { setup([...F.kids.filter(k => !k.name).map(k => ['meet', k]), ...(F.pin ? [] : [['pin']]), ...(F.kids.length > 1 ? codeless() : []), ['where']], () => { F.meet = 0; saveF(); handOver(); }, 'old'); }
 // The child's turn: with one child at once the heroes, with more the door, where each finds the own picture.
 function handOver() { if (F.kids.length > 1) return door(); shut = false; kid().anew ? heroStep(kid()) : close(); }
 function heroStep(k) { sheet(`<h2 class="mid">${T.hiHero}</h2>${heroCards('hiHero')}<button class="big" data-act="hiDone">${icon('play')}${T.hiGo}</button>`, 'hi', true); $('sheet').setAttribute('aria-label', T.hiHero); k.anew = 1; }

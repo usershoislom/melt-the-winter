@@ -32,6 +32,9 @@ export function changes(a, b) {
 // Progress went backwards without the child having done it: worth keeping the earlier save.
 export const dropped = (a, b) => !!a?.v && (wonIsles(b).length < wonIsles(a).length || (b.open || 0) < (a.open || 0) || (b.jobs || 0) < (a.jobs || 0));
 
+// Two devices played without knowing of each other: the save that got further goes on, the other one is put aside. More solved tasks, then more islands, then more time.
+export const further = (a, b) => { const v = s => [s?.jobs || 0, wonIsles(s || {}).length, s?.open || 0, s?.day?.d || '', s?.day?.s || 0, s?.coins || 0], x = v(a), y = v(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+
 const HEROES = ['fox', 'bunny', 'cat', 'bear', 'panda', 'dino'];   // as in game/art.js
 // What looks wrong in a save. The names are explained in the admin page.
 export function inspect(s) {
@@ -55,8 +58,8 @@ export const OPS = {
   ownTasks: { who: 'child', args: {} },
   restore: { who: 'child', args: { snap: num(1, 2 ** 53) } },
   isles: { who: 'family', args: { list: v => Array.isArray(v) && v.length > 0 && v.length <= ISLES && v.every(num(0, ISLES - 1)) } },
-  codes: { who: 'family', args: {} },
-  picture: { who: 'family', args: {} },
-  refresh: { who: 'family', args: {} }
+  codes: { who: 'family', args: {}, here: true },   // here: what it changes is kept on each device by itself
+  picture: { who: 'family', args: {}, here: true },
+  refresh: { who: 'family', args: {}, here: true }
 };
 export function okFix(op, args = {}) { const o = Object.hasOwn(OPS, op) && OPS[op]; if (!o || typeof args !== 'object' || !args) return false; const k = Object.keys(o.args); return Object.keys(args).length === k.length && k.every(n => n in args && o.args[n](args[n])) && (!o.more || o.more(args)); }

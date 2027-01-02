@@ -1,6 +1,6 @@
 // The thread between the game and support. It runs before everything else, so that it also sees a game that does not start.
 // While SERVER is empty nothing of this exists: nothing is asked, shown or sent. With an address, nothing is sent either until a parent
-// has said yes in the game and once more in an e-mail. Names, photos, codes, the PIN and the parents' own words never leave the device: see strip().
+// has said yes in the game and once more by e-mail. The address is the parent's account: the same children on every device that is signed in. Names, photos, codes, the PIN and the parents' own words never leave the device: see strip().
 const LINK = (() => {
   const SERVER = '', TERMS = '2027-01', BOX = 'melt-link', FAM = 'melt-family', VER = window.MELT?.ver || 'dev';
   // ---- a copy of a game for support to look at: it runs in a frame of its own and keeps nothing ----
@@ -52,21 +52,42 @@ const LINK = (() => {
     const o = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(o.error || 'server'), { status: r.status }); return o;
   }
   const sum = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = h * 33 ^ s.charCodeAt(i); return (h >>> 0) + '.' + s.length; };
-  let first = !home, busy = null, next = null, todo = [], told = () => {};
+  // early: the game has not read its saves yet, so they can be changed freely. Afterwards live() gives the family the game holds in its hands.
+  let first = !home, busy = null, next = null, todo = [], told = () => {}, early = !home, hold = false, live = null, news = false, come = null, choosing = false;
+  const keyOf = id => id > 1 ? `melt-1-${id}` : 'melt-1', shape = k => sum(JSON.stringify([strip(get(k.key)), get(k.key + '-home'), k.age])), played = k => { const s = get(k.key); return !!(s?.jobs || s?.open || s?.won || s?.coins > 20); };
+  // A number for one more child. With an account it is drawn by chance, because another device may be adding a child at the same moment.
+  const number = used => { if (L.consent !== 'yes') return Math.max(0, ...used) + 1; let n; do n = 10 + Math.floor(Math.random() * 990); while (used.includes(n)); return n; };
+  // Puts a save from the account on this device. What the parent typed here stays, because it was never sent.
+  function lay(k, x) { const was = get(k.key) || {}, mine = {}; for (const p of PRIVATE) if (was[p] !== undefined) mine[p] = was[p]; k.age = x.age; set(k.key, { ...x.state, ...mine }); if (x.home) set(k.key + '-home', x.home); (L.rev ||= {})[x.id] = x.rev; (L.sent ||= {})[x.id] = shape(k); }
+  function take(kids, gone) {
+    if (hold) news = false; const now_ = !early && !hold && live?.(), F = now_ ? now_.F : early || hold ? family() : null; if (!F?.kids) return; const busyWith = now_ ? now_.id : 0; let did = false;
+    for (const x of kids) { if (!x.state?.v) continue; if (x.id === busyWith) { news = true; continue; } let k = F.kids.find(k => k.id === x.id); if (!k) F.kids.push(k = { id: x.id, name: '', photo: '', age: x.age, key: keyOf(x.id) }); lay(k, x); did = true; }
+    for (const id of gone) { const k = F.kids.find(k => k.id === id); if (id === busyWith) { news = F.kids.length > 1; continue; } if (k && F.kids.length < 2) continue; if (k) { F.kids.splice(F.kids.indexOf(k), 1); set(k.key, null); set(k.key + '-home', null); if (F.cur === id) F.cur = F.kids[0].id; } delete L.rev[id]; delete L.sent[id]; did = true; }
+    if (did) { set(FAM, F); keep(); mark('from another device'); }
+  }
   function soon(secs = 300) { if (!on || !L.key) return; clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) sync(); }, secs * 1000); }
-  function sync(last) { if (!on || !L.key || L.consent === 'no') return Promise.resolve(); return busy ? next ||= busy.then(() => { next = null; return sync(last); }) : busy = carry(last).finally(() => { busy = null; }); }
+  function sync(last) { if (!on || !L.key || L.consent === 'no' || choosing || come) return Promise.resolve(); return busy ? next ||= busy.then(() => { next = null; return sync(last); }) : busy = carry(last).finally(() => { busy = null; }); }
   async function carry(last) {
-    const F = family(), b = { key: L.key, ver: VER, place }, sent = {}; let sentErrs = 0, done = [];
+    const F = family(), b = { key: L.key, ver: VER, place }, sent = {}; let sentErrs = 0, done = [], gone = [];
     if (agreed() && F?.kids) {
-      L.sent ||= {}; b.lang = F.lang; b.cur = F.cur; b.ids = F.kids.map(k => k.id); b.owned = F.owned; b.device = device(); b.kids = []; if (first) { b.start = 1; if (fell) b.fell = 1; }
+      L.sent ||= {}; L.rev ||= {}; gone = (L.gone || []).slice(); b.gone = gone; b.revs = L.rev; b.lang = F.lang; b.cur = F.cur; b.owned = F.owned; b.device = device(); b.kids = []; if (first) { b.start = 1; if (fell) b.fell = 1; }
       for (const k of F.kids) { const s = strip(get(k.key)), h = get(k.key + '-home'), m = s && sum(JSON.stringify([s, h, k.age])); if (s?.v && L.sent[k.id] !== m) { sent[k.id] = m; b.kids.push({ id: k.id, age: k.age, state: s, home: h }); } }
       b.errors = errs.slice(); sentErrs = errs.length; done = (L.done || []).slice(); b.done = done;
     }
     try {
-      const r = await ask('sync', b, last); if (r.consent === 'yes' && L.consent !== 'yes') { L.consent = 'yes'; L.code = r.code; keep(); told(); soon(1); return; }
-      if (agreed()) { first = false; Object.assign(L.sent, sent); errs = errs.slice(sentErrs); L.errs = errs; L.done = (L.done || []).slice(done.length); L.letters = r.letters; L.notice = r.notice; const did = new Set(L.did); for (const x of r.fixes || []) if (did.has(x.id)) { if (!(L.done || []).some(d => d.id === x.id)) (L.done ||= []).push({ id: x.id, ok: 1 }); } else if (!todo.some(t => t.id === x.id)) todo.push(x); }
+      const r = await ask('sync', b, last); if (r.consent === 'yes' && L.consent !== 'yes') { if (choosing) return; const e = await ask('enter', { key: L.key }); if (choosing || L.consent !== 'asked') return; if (e.kids.some(k => k.state?.v)) come = e; else yes(e); told(); return; }
+      if (agreed() && b.revs) { first = false; if (r.many) L.many = r.many; Object.assign(L.sent, sent); Object.assign(L.rev, r.revs); L.gone = (L.gone || []).filter(id => !gone.includes(id)); take(r.kids || [], r.gone || []); errs = errs.slice(sentErrs); L.errs = errs; L.done = (L.done || []).slice(done.length); L.letters = r.letters; L.notice = r.notice; const did = new Set(L.did); for (const x of r.fixes || []) if (did.has(x.id)) { if (!(L.done || []).some(d => d.id === x.id)) (L.done ||= []).push({ id: x.id, ok: 1 }); } else if (!todo.some(t => t.id === x.id)) todo.push(x); }
       keep(); told(); soon(r.next || 300);
     } catch (e) { if (e.status === 401) { L = { consent: 'gone' }; errs = []; keep(); told(); } else soon(e.status === 429 ? 900 : 120); }
+  }
+  // The account is open on this device.
+  function yes(r) { L = { key: L.key, code: r.code, consent: 'yes', rev: {}, sent: {}, errs }; keep(); soon(1); }
+  // Children of the account come to this device. add: children who played here stay and join the account under new numbers; otherwise only those of the account remain.
+  function gather(r, add) {
+    const F = family(), theirs = r.kids.filter(k => k.state?.v), mine = (add ? F.kids.filter(played) : []).map(k => ({ k, s: get(k.key), h: get(k.key + '-home') })); for (const k of F.kids) { set(k.key, null); set(k.key + '-home', null); }
+    yes(r); clearTimeout(timer); const used = theirs.map(k => k.id); F.kids = theirs.map(x => { const k = { id: x.id, name: '', photo: '', age: x.age, key: keyOf(x.id) }; lay(k, x); return k; });
+    for (const { k, s, h } of mine) { k.id = number(used); used.push(k.id); k.key = keyOf(k.id); set(k.key, s); if (h) set(k.key + '-home', h); F.kids.push(k); }
+    F.cur = F.kids[0].id; F.owned = [...new Set([...(F.owned || []), ...r.owned])].sort((p, q) => p - q); F.hi = F.set = F.offered = F.spoke = F.meet = 1; L.many = 2; set(FAM, F); keep(); come = null; choosing = false;
   }
   if (on) { document.addEventListener('visibilitychange', () => { if (agreed()) document.hidden ? setTimeout(() => sync(true), 0) : soon(3); }); addEventListener('online', () => soon(3)); if (home) soon(6); }
 
@@ -98,19 +119,17 @@ const LINK = (() => {
     todo = todo.filter(t => t !== x); L.did = [...(L.did || []), x.id].slice(-60); (L.done ||= []).push({ id: x.id, ok: why ? 0 : 1, why, ...(before?.v && !why ? { before, home: h } : {}) }); keep(); mark('repair', x.op); soon(2); return !why;
   }
   // After a bad start the game waits a moment for a repair, before it opens the save again.
-  const ready = on && agreed() && !home && (fails || fell) ? Promise.race([sync().then(() => { for (const x of todo.slice()) mend(x); }), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve();
+  // With several devices it first looks whether another one has played.
+  const odd = fails || fell, ready = (on && agreed() && !home && (odd || L.many > 1) ? Promise.race([sync().then(() => { if (odd) for (const x of todo.slice()) mend(x); }), new Promise(r => setTimeout(r, odd ? 4000 : 2500))]) : Promise.resolve()).then(() => { early = false; });
 
   return {
-    on, copy, ver: VER, ready, running, mark, sync, soon, mend, hold: false, small: x => SMALL.includes(x.op), get todo() { return todo; }, get state() { return L; }, set told(f) { told = f; },
-    async join(email, lang) { const r = await ask('join', { email, lang, place, ver: VER, terms: TERMS }); L = { key: r.key, code: r.code, consent: 'asked' }; keep(); soon(20); },
+    on, copy, ver: VER, ready, running, mark, sync, soon, mend, number, get hold() { return hold; }, set hold(v) { hold = v; }, set live(f) { live = f; }, get news() { return news; }, get come() { return come; }, set choosing(v) { choosing = v; }, gather, small: x => SMALL.includes(x.op), get todo() { return todo; }, get state() { return L; }, set told(f) { told = f; },
+    async join(email, lang) { const r = await ask('join', { email, lang, place, ver: VER, terms: TERMS }); L = { key: r.key, consent: 'asked' }; come = null; choosing = false; keep(); soon(20); },
+    // The digits from the letter. Gives back the children of the account when there are any; what happens to them is then asked or done by gather().
+    async enter(digits) { choosing = true; try { const r = await ask('enter', { key: L.key, digits }); if (r.kids.some(k => k.state?.v)) return r; choosing = false; yes(r); return null; } catch (e) { choosing = false; throw e; } },
+    played: () => family().kids.filter(played), dropped(id) { if (L.consent !== 'yes') return; (L.gone ||= []).push(id); delete L.rev?.[id]; delete L.sent?.[id]; keep(); soon(3); },
+    async leave(device) { const r = await ask('leave', { key: L.key, device }); if (r.gone) this.no(); return r; },
     again: email => ask('again', { key: L.key, ...(email ? { email } : {}) }), no() { L = { consent: 'no' }; errs = []; keep(); }, talk: () => ask('talk', { key: L.key }), write: (about, text, ticket) => ask('write', { key: L.key, about, text, ticket }), rate: (ticket, n) => ask('rate', { key: L.key, ticket, n }), mine: () => ask('mine', { key: L.key }),
-    async forget() { try { await ask('forget', { key: L.key }); } catch (e) { if (e.status !== 401) throw e; } this.no(); }, read() { L.letters = 0; keep(); },
-    lost: email => ask('lost', { email }),
-    // The progress from another device replaces what is on this one. Names come back empty, because they were never sent.
-    async back(code, digits) {
-      const r = await ask('back', { code, digits }), F = family(), kids = r.kids.filter(k => k.state?.v).map(k => ({ id: k.id, name: '', photo: '', age: k.age, key: k.id > 1 ? `melt-1-${k.id}` : 'melt-1' })); if (!kids.length) throw Error('empty');
-      this.hold = true; for (const k of F.kids) { set(k.key, null); set(k.key + '-home', null); } r.kids.forEach((k, i) => { if (!kids.some(x => x.id === k.id)) return; const key = k.id > 1 ? `melt-1-${k.id}` : 'melt-1'; set(key, k.state); if (k.home) set(key + '-home', k.home); });
-      F.kids = kids; F.cur = kids[0].id; F.owned = [...new Set([...(F.owned || []), ...r.owned])]; F.hi = F.set = F.offered = 1; set(FAM, F); L = { key: r.key, code: r.code, consent: 'yes' }; keep(); location.reload();
-    }
+    async forget() { try { await ask('forget', { key: L.key }); } catch (e) { if (e.status !== 401) throw e; } this.no(); }, read() { L.letters = 0; keep(); }
   };
 })();

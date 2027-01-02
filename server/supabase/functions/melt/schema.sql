@@ -4,11 +4,10 @@
 create schema if not exists melt;
 revoke all on schema melt from public;
 
--- A family is one device (or one app) whose parent said yes. Until the link in the e-mail is opened only the address is kept.
+-- A family is the account of one parent: one e-mail address, its children and its devices. Until the parent answers the letter only the address is kept.
 create table if not exists melt.family (
   id bigint generated always as identity primary key,
   code text not null unique,                       -- the number a parent sees in the game and can tell support
-  secret text not null unique,                     -- sha-256 of the key kept on the device
   email text not null,
   consent text not null default 'asked' check (consent in ('asked', 'yes')),
   asked_at timestamptz not null default now(),
@@ -26,6 +25,25 @@ create table if not exists melt.family (
 );
 create index if not exists family_seen on melt.family (seen_at desc);
 create index if not exists family_email on melt.family (email);
+-- One account per address. Made-up families and addresses that were not confirmed do not count.
+create unique index if not exists family_one on melt.family (email) where consent = 'yes' and not made_up;
+
+-- The devices that are signed in to the account. Each has a key of its own, so one can be signed out without the others.
+create table if not exists melt.device (
+  id bigint generated always as identity primary key,
+  family bigint not null references melt.family on delete cascade,
+  secret text not null unique,                     -- sha-256 of the key kept on the device
+  place text not null default 'web', ver text not null default '', info jsonb not null default '{}',
+  made_at timestamptz not null default now(), seen_at timestamptz not null default now()
+);
+create index if not exists device_family on melt.device (family);
+-- Up to January 2027 a family was one device and kept the key itself.
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'melt' and table_name = 'family' and column_name = 'secret') then
+    insert into melt.device (family, secret, place, ver, info, seen_at) select id, secret, place, ver, device, seen_at from melt.family on conflict do nothing;
+    alter table melt.family drop column secret;
+  end if;
+end $$;
 
 create table if not exists melt.child (
   family bigint not null references melt.family on delete cascade,
@@ -36,15 +54,19 @@ create table if not exists melt.child (
   since timestamptz not null default now(),
   at timestamptz not null default now(),
   gone_at timestamptz,                             -- the parent deleted the profile; kept for 30 days in case of a mistake
+  rev int not null default 1,                      -- grows with every save that is taken: this way a device knows that another one has played
+  dev bigint,                                      -- the device it came from
   primary key (family, id)
 );
+alter table melt.child add column if not exists rev int not null default 1;
+alter table melt.child add column if not exists dev bigint;
 
 -- Earlier saves, to go back to.
 create table if not exists melt.snap (
   id bigint generated always as identity primary key,
   family bigint not null, child int not null,
   at timestamptz not null default now(),
-  why text not null,                               -- time, island, before (a fix), drop
+  why text not null,                               -- time, island, before (a fix), drop, other (two devices played at once)
   state jsonb not null, home jsonb,
   foreign key (family, child) references melt.child on delete cascade
 );
@@ -97,6 +119,7 @@ create table if not exists melt.fix (
   why text not null default '', by text not null, made_at timestamptz not null default now(), done_at timestamptz,
   snap bigint, batch text not null default ''
 );
+alter table melt.fix add column if not exists device bigint references melt.device on delete set null;   -- for one device only
 create index if not exists fix_family on melt.fix (family, id desc);
 
 -- Letters between a parent and support.
@@ -143,6 +166,7 @@ create table if not exists melt.outbox (
 );
 create index if not exists outbox_due on melt.outbox (due) where sent_at is null;
 create table if not exists melt.brake (k text primary key, n int not null, till timestamptz not null);
+create index if not exists fix_device on melt.fix (device);
 create index if not exists note_family on melt.note (family);
 create index if not exists ticket_family on melt.ticket (family);
 create index if not exists token_family on melt.token (family);

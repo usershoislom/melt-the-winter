@@ -377,7 +377,7 @@ function boot() {
   if (location.hash === '#sea' && (!shut || marked())) { shut = false; history.replaceState(null, '', location.pathname + location.search); if (!bedtime) { $('veil').hidden = true; openSea(-1, HOME); return warmUp(); } }
   warmUp();
   // A grown-up sets the game up once; afterwards every child comes in by the own code.
-  if (!F.hi) welcome(); else if (!F.set && !F.later) offerSetup(); else if (shut || location.hash === '#pause') door(location.hash === '#pause'); if (location.hash === '#pause') history.replaceState(null, '', location.pathname + location.search);
+  if (!F.hi) welcome(); else if (F.meet) signedIn(); else if (!F.set && !F.later) offerSetup(); else if (shut || location.hash === '#pause') door(location.hash === '#pause'); if (location.hash === '#pause') history.replaceState(null, '', location.pathname + location.search);
 }
 // Everything else comes while the child is already playing: first what the shop and the next island show.
 function bringRest() {

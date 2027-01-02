@@ -1,7 +1,7 @@
 // The support server. handle(request) answers the game and the admin page; it knows nothing about where it runs:
 // index.ts starts it on Supabase, local.mjs on a computer. sql is the "postgres" package, env the settings (see README.md).
 import { b64, checkPass, familyCode, hashPass, newKey, newOtp, otpStep, random, sha, sixDigits } from './tools.js';
-import { changes, cleanHome, cleanState, dropped, inspect, okFix, OPS, wonIsles } from './saves.js';
+import { changes, cleanHome, cleanState, dropped, further, inspect, okFix, OPS, wonIsles } from './saves.js';
 import { LANGS, mail } from './mail.js';
 import { pretend, unpretend } from './pretend.js';
 
@@ -33,46 +33,81 @@ export function server({ sql, env, now = () => Date.now() }) {
   async function config() { const c = { collect: true, every: EVERY, notice: null }; for (const r of await sql`select k, v from melt.config`) c[r.k] = r.v; return c; }
 
   // ---------- the game ----------
+  // The family of the device that asks; f.dev is the device itself.
   async function device(b) {
-    const key = text(b.key, 100, true), [f] = await sql`select * from melt.family where secret = ${await sha(key)}`; if (!f) stop(401, 'unknown');
+    const key = text(b.key, 100, true), [f] = await sql`select f.*, d.id dev from melt.device d join melt.family f on f.id = d.family where d.secret = ${await sha(key)}`; if (!f) stop(401, 'unknown');
     return f;
+  }
+  const PLACES = ['web', 'android', 'ios'], DEVICES = 10;
+  // Six digits for the device that asked; they belong to this one device, so nobody else can use up its tries.
+  async function digits(f) { const d = sixDigits(); await sql`delete from melt.token where family = ${f.id} and kind = 'enter'`; await sql`insert into melt.token (hash, family, kind, till) values (${await sha(`${f.id}:${d}`)}, ${f.id}, 'enter', now() + interval '30 minutes')`; return d; }
+  // The letter to a parent who wants to come in. Somebody new gets the question, a known parent only the digits. The game is not told which, or it would say who plays.
+  async function invite(f) {
+    await sql`delete from melt.token where family = ${f.id} and kind = 'agree'`; const d = await digits(f), [known] = await sql`select * from melt.family where email = ${f.email} and consent = 'yes' and not made_up`;
+    if (known) await post({ ...f, lang: known.lang }, 'enter', { digits: d }); else await post(f, 'agree', { digits: d, link: `${site}/help.html#yes=${await token(f.id, 'agree', KEEP.asked)}`, code: f.code });
+  }
+  // The parent has answered the letter. With an account already there, the new device joins it; otherwise this is the account from now on.
+  async function settle(f) {
+    if (f.consent === 'yes') return f;
+    const done = await sql.begin(async tx => {
+      await tx`select pg_advisory_xact_lock(hashtext(${f.email}))`; const [now_] = await tx`select * from melt.family where id = ${f.id}`; if (!now_ || now_.consent === 'yes') return now_;
+      const [old] = await tx`select * from melt.family where email = ${f.email} and consent = 'yes' and not made_up`;
+      if (!old) return (await tx`update melt.family set consent = 'yes', agreed_at = now() where id = ${f.id} returning *`)[0];
+      await tx`update melt.device set family = ${old.id}, seen_at = now() where family = ${f.id}`; await tx`delete from melt.family where id = ${f.id}`;
+      await tx`delete from melt.device where family = ${old.id} and id not in (select id from melt.device where family = ${old.id} order by seen_at desc, id desc limit ${DEVICES})`; return { ...old, joined: true };
+    });
+    if (!done) stop(404, 'link'); if (done.joined) await event(done.id, null, 'entered');
+    else if (done.id === f.id) { await event(f.id, null, 'agreed'); await post(done, 'agreed', { link: `${site}/help.html#my=${await token(f.id, 'care', 400)}`, code: f.code }, env.LOCAL ? 0 : 600); }
+    return done;
   }
   async function token(family, kind, days) { const t = newKey(); await sql`insert into melt.token (hash, family, kind, till) values (${await sha(t)}, ${family}, ${kind}, now() + ${days} * interval '1 day')`; return t; }
   async function byToken(t, kinds) { const [r] = await sql`select t.hash, t.kind, f.* from melt.token t join melt.family f on f.id = t.family where t.hash = ${await sha(text(t, 100, true))} and t.till > now()`; if (!r || !kinds.includes(r.kind)) stop(404, 'link'); return r; }
   const post = (f, what, data, later = 0) => { if (f.made_up) return; const m = mail(what, f.lang, { policy: `${site}/help.html#${f.lang}`, ...data }); return say(m.body, 'mail', { to_: f.email, title: m.title, family: f.id, due: new Date(now() + later * 1000) }); };
 
   const game = {
-    // A parent says yes in the game. Nothing of the child is taken until the link in the e-mail is opened.
+    // A parent types an address, on the first device or on another one. Nothing of the child is taken until the letter is answered.
     async join(b, q) {
       await brake('join ' + await who(q), 6, 3600); const email = text(b.email, 200).toLowerCase(); if (!isMail(email)) stop(400, 'email'); await brake('mail ' + await sha(email), 5, 86400);
       if (!(await config()).collect) stop(503, 'closed');
-      const key = newKey(); let f; for (let i = 0; i < 5 && !f; i++) [f] = await sql`insert into melt.family ${sql({ code: familyCode(), secret: await sha(key), email, lang: oneOf(b.lang, LANGS, 'en'), place: oneOf(b.place, ['web', 'android', 'ios'], 'web'), ver: text(b.ver, 20), terms: text(b.terms, 20) })} on conflict (code) do nothing returning *`;
-      await post(f, 'agree', { link: `${site}/help.html#yes=${await token(f.id, 'agree', KEEP.asked)}`, code: f.code }); return { key, code: f.code, consent: 'asked' };
+      const key = newKey(), place = oneOf(b.place, PLACES, 'web'), ver = text(b.ver, 20); let f; for (let i = 0; i < 5 && !f; i++) [f] = await sql`insert into melt.family ${sql({ code: familyCode(), email, lang: oneOf(b.lang, LANGS, 'en'), place, ver, terms: text(b.terms, 20) })} on conflict (code) do nothing returning *`;
+      await sql`insert into melt.device ${sql({ family: f.id, secret: await sha(key), place, ver })}`; await invite(f); return { key, consent: 'asked' };
     },
     // Asks for the letter again, perhaps to another address.
     async again(b) {
       const f = await device(b); if (f.consent === 'yes') return { consent: 'yes' }; await brake('again ' + f.id, 4, 3600); const email = b.email ? text(b.email, 200).toLowerCase() : f.email; if (!isMail(email)) stop(400, 'email'); await brake('mail ' + await sha(email), 5, 86400);
-      await sql`delete from melt.token where family = ${f.id} and kind = 'agree'`; await sql`update melt.family set email = ${email} where id = ${f.id}`;
-      await post({ ...f, email }, 'agree', { link: `${site}/help.html#yes=${await token(f.id, 'agree', KEEP.asked)}`, code: f.code }); return { consent: 'asked' };
+      await sql`update melt.family set email = ${email} where id = ${f.id}`; await invite({ ...f, email }); return { consent: 'asked' };
     },
+    // The digits from the letter, typed on the device that asked. Back come the children of the account, if there are any.
+    async enter(b) {
+      const f = await device(b); await brake('enter ' + f.dev, 6, 1800);
+      if (f.consent !== 'yes') { const [t] = await sql`delete from melt.token where hash = ${await sha(`${f.id}:${text(b.digits, 12, true).replace(/\D/g, '')}`)} and family = ${f.id} and kind = 'enter' and till > now() returning family`; if (!t) stop(404, 'digits'); }
+      const g = await settle(f); return { consent: 'yes', code: g.code, owned: g.owned, kids: await children(g.id) };
+    },
+    // This device, or another one of the account, is signed out. What is kept stays, and so does the progress on the device.
+    async leave(b) { const f = await device(b), id = b.device ? whole(b.device) : f.dev, r = await sql`delete from melt.device where id = ${id} and family = ${f.id} returning id`; if (r.length) await event(f.id, null, 'left'); return Number(id) === Number(f.dev) ? { gone: true } : talk(f); },
     async sync(b) {
-      const f = await device(b), c = await config(); if (f.consent !== 'yes') return { consent: 'asked', code: f.code, next: 60 };
+      const f = await device(b), c = await config(); if (f.consent !== 'yes') return { consent: 'asked', next: 60 };
       await brake('sync ' + f.id, 120, 3600);
-      const ver = text(b.ver, 20), place = oneOf(b.place, ['web', 'android', 'ios'], f.place), dev = {}, flags = new Set();
+      const ver = text(b.ver, 20), place = oneOf(b.place, PLACES, f.place), dev = {}, flags = new Set(), revs = b.revs && typeof b.revs === 'object' ? b.revs : {}, taken = {};
       for (const k of ['w', 'h', 'dpr', 'mem', 'cores', 'sharp', 'lite', 'fps']) if (Number.isFinite(b.device?.[k])) dev[k] = +(+b.device[k]).toFixed(2); for (const k of ['os', 'gl', 'browser']) if (b.device?.[k]) dev[k] = text(b.device[k], 80);
       if (c.collect) await sql.begin(async tx => {
-        const keep = Array.isArray(b.kids) ? b.kids.slice(0, 8) : [];
-        for (const k of keep) await takeChild(tx, f, k);
-        if (Array.isArray(b.ids) && b.ids.length && b.ids.every(Number.isSafeInteger)) { await tx`update melt.child set gone_at = now() where family = ${f.id} and gone_at is null and id <> all(${b.ids})`; await tx`update melt.child set gone_at = null where family = ${f.id} and gone_at is not null and id = any(${b.ids})`; }
+        const keep = Array.isArray(b.kids) ? b.kids.slice(0, 12) : [];
+        for (const k of keep) { const rev = await takeChild(tx, f, k, revs[k?.id]); if (rev) taken[k.id] = rev; }
+        // Only what a parent deleted goes, never what one device merely does not know.
+        const gone = Array.isArray(b.gone) ? b.gone.filter(Number.isSafeInteger).slice(0, 20) : []; if (gone.length) await tx`update melt.child set gone_at = now() where family = ${f.id} and gone_at is null and id = any(${gone})`;
         for (const a of Array.isArray(b.done) ? b.done.slice(0, 50) : []) await fixDone(tx, f, a);
       });
       if (c.collect) for (const e of Array.isArray(b.errors) ? b.errors.slice(0, 20) : []) await takeError(f, e, ver, place, dev);
       if (b.start) await event(f.id, Number.isSafeInteger(b.cur) ? b.cur : null, 'start', { ver, place, ...(b.fell ? { fell: 1 } : {}) });
       for (const r of await sql`select state from melt.child where family = ${f.id} and gone_at is null`) inspect(r.state).forEach(x => flags.add(x));
       const [{ n }] = await sql`select coalesce(sum(n), 0)::int n from melt.crash where family = ${f.id} and at > now() - interval '7 days'`; if (n >= 3) flags.add('errors'); if (b.fell) flags.add('fell');
-      const owned = Array.isArray(b.owned) ? [...new Set(b.owned.filter(i => Number.isInteger(i) && i >= 0 && i < 12))].sort((x, y) => x - y) : f.owned;
-      await sql`update melt.family set ${sql({ seen_at: new Date(now()), ver: ver || f.ver, place, device: sql.json(Object.keys(dev).length ? dev : f.device), flags: [...flags], owned, lang: oneOf(b.lang, LANGS, f.lang) })} where id = ${f.id}`;
-      return { consent: 'yes', code: f.code, ...await waiting(f, c) };
+      const owned = [...new Set([...f.owned, ...(Array.isArray(b.owned) ? b.owned.filter(i => Number.isInteger(i) && i >= 0 && i < 12) : [])])].sort((x, y) => x - y), info = Object.keys(dev).length ? dev : f.device;
+      await sql`update melt.family set ${sql({ seen_at: new Date(now()), ver: ver || f.ver, place, device: sql.json(info), flags: [...flags], owned, lang: oneOf(b.lang, LANGS, f.lang) })} where id = ${f.id}`;
+      await sql`update melt.device set ${sql({ seen_at: new Date(now()), place, ...(ver ? { ver } : {}), ...(Object.keys(dev).length ? { info: sql.json(dev) } : {}) })} where id = ${f.dev}`;
+      // What another device has changed since this one looked: newer saves, and profiles that were deleted there.
+      const all = b.revs ? await children(f.id, true) : []; for (const k of all) if (!k.gone && k.dev === Number(f.dev)) taken[k.id] = k.rev;   // its own, even when the answer to it got lost
+      const [{ many }] = await sql`select count(*)::int many from melt.device where family = ${f.id}`;
+      return { consent: 'yes', code: f.code, owned, many, revs: taken, kids: all.filter(k => !k.gone && k.rev > (taken[k.id] || +revs[k.id] || 0)), gone: all.filter(k => k.gone && revs[k.id]).map(k => k.id), ...await waiting(f, c) };
     },
     async write(b) {
       const f = await device(b); if (f.consent !== 'yes') stop(403, 'consent'); await brake('write ' + f.id, 10, 3600); const t = text(b.text, 2000, true);
@@ -85,46 +120,38 @@ export function server({ sql, env, now = () => Date.now() }) {
     async rate(b) { const f = await device(b), n = whole(b.n); if (n < 1 || n > 3) stop(400, 'number'); await sql`update melt.ticket set rated = ${n} where id = ${whole(b.ticket)} and family = ${f.id}`; return talk(f); },
     async mine(b) { return everything(await device(b)); },
     async forget(b) { const f = await device(b); await erase(f, 'parent'); return { gone: true }; },
-    // A new device: digits go to the address of the parent. The answer is the same whether the address is known or not.
-    async lost(b, q) {
-      await brake('lost ' + await who(q), 6, 3600); const email = text(b.email, 200).toLowerCase(); if (!isMail(email)) stop(400, 'email'); await brake('mail ' + await sha(email), 5, 86400);
-      const list = await sql`select f.*, (select coalesce(sum((c.state->>'jobs')::int), 0)::int from melt.child c where c.family = f.id and gone_at is null) jobs from melt.family f where email = ${email} and consent = 'yes' order by seen_at desc limit 5`, rows = [];
-      for (const f of list) { const d = sixDigits(); await sql`delete from melt.token where family = ${f.id} and kind = 'back'`; await sql`insert into melt.token (hash, family, kind, till) values (${await sha(f.code + d)}, ${f.id}, 'back', now() + interval '30 minutes')`; rows.push({ code: f.code, digits: d, jobs: f.jobs, seen: f.seen_at }); }
-      if (rows.length) await post({ ...list[0], id: list[0].id }, 'back', { rows }); return { sent: true };
-    },
-    async back(b, q) {
-      await brake('back ' + await who(q), 20, 3600); const code = text(b.code, 20, true).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4})$/, '$1-$2'), [f] = await sql`select * from melt.family where code = ${code} and consent = 'yes'`; if (!f) stop(404, 'digits');
-      await brake('back ' + f.id, 6, 1800); const [t] = await sql`delete from melt.token where hash = ${await sha(code + text(b.digits, 6, true))} and family = ${f.id} and kind = 'back' and till > now() returning family`; if (!t) stop(404, 'digits');
-      const key = newKey(); await sql`update melt.family set secret = ${await sha(key)} where id = ${f.id}`; await event(f.id, null, 'moved'); const kids = await sql`select id, age, state, home from melt.child where family = ${f.id} and gone_at is null order by id`;
-      return { key, code: f.code, owned: f.owned, kids: kids.map(k => ({ id: k.id, age: k.age, state: k.state, home: k.home })) };
-    },
     // The page the links in the e-mails lead to.
     async look(b) { const f = await byToken(b.token, ['agree', 'care']); return { kind: f.kind, code: f.code, consent: f.consent, lang: f.lang, asked: f.asked_at, agreed: f.agreed_at }; },
     async agree(b) {
-      const f = await byToken(b.token, ['agree']); await sql`delete from melt.token where hash = ${f.hash}`;
-      if (f.consent !== 'yes') { await sql`update melt.family set consent = 'yes', agreed_at = now() where id = ${f.id}`; await event(f.id, null, 'agreed'); const care = `${site}/help.html#my=${await token(f.id, 'care', 400)}`; await post(f, 'agreed', { link: care, code: f.code }, env.LOCAL ? 0 : 600); }
-      return { consent: 'yes', code: f.code };
+      const f = await byToken(b.token, ['agree']); await sql`delete from melt.token where hash = ${f.hash}`; return { consent: 'yes', code: (await settle(f)).code };
     },
     async careMine(b) { return everything(await byToken(b.token, ['care'])); },
     async careForget(b) { await erase(await byToken(b.token, ['care', 'agree']), 'parent'); return { gone: true }; }
   };
+  const children = async (family, all) => (await sql`select id, age, rev, dev::int, state, home, gone_at from melt.child where family = ${family} ${all ? sql`` : sql`and gone_at is null`} order by id`).map(({ gone_at, ...k }) => gone_at ? { id: k.id, gone: true } : k);
   const adminLink = at => env.ADMIN ? `${env.ADMIN}#${at}` : '';
 
-  async function takeChild(tx, f, k) {
+  const event_ = (tx, family, child, kind, data) => tx`insert into melt.event (family, child, kind, data) values (${family}, ${child}, ${kind}, ${tx.json(data)})`;
+  // base: the number of the save this one grew from. Answers with the new number, or with nothing when the save of another device goes on.
+  async function takeChild(tx, f, k, base) {
     if (!Number.isSafeInteger(k?.id) || k.id < 1 || k.id > 999) return; const state = cleanState(k.state), home = cleanHome(k.home), age = Math.min(12, Math.max(3, Math.round(+k.age) || 7)); if (!state?.v) return;
     const [old] = await tx`select * from melt.child where family = ${f.id} and id = ${k.id} for update`;
-    if (!old) await tx`insert into melt.child (family, id, age, state, home) values (${f.id}, ${k.id}, ${age}, ${tx.json(state)}, ${home && tx.json(home)})`;
+    let rev = 1; if (!old) await tx`insert into melt.child (family, id, age, state, home, dev) values (${f.id}, ${k.id}, ${age}, ${tx.json(state)}, ${home && tx.json(home)}, ${f.dev})`;
     else {
+      // A profile that was deleted on another device stays deleted.
+      if (old.gone_at) return; rev = old.rev + 1;
+      if (Number(old.dev) !== Number(f.dev) && !(base >= old.rev)) { const mine = further(state, old.state); await snap(tx, f.id, mine ? old : { id: k.id, state, home }, 'other'); await event_(tx, f.id, k.id, 'both', { kept: mine ? 'new' : 'old' }); if (!mine) return; }
       // An earlier save is put aside once in six hours of play, at every cleared island, and always when progress goes backwards.
       const [last] = await tx`select at from melt.snap where family = ${f.id} and child = ${k.id} order by at desc limit 1`, fell = dropped(old.state, state), won = wonIsles(state).length > wonIsles(old.state).length;
       if (fell || won || !last || now() - last.at > DAY / 4) await snap(tx, f.id, old, fell ? 'drop' : won ? 'island' : 'time');
-      await tx`update melt.child set age = ${age}, state = ${tx.json(state)}, home = ${home ? tx.json(home) : old.home && tx.json(old.home)}, at = now(), gone_at = null where family = ${f.id} and id = ${k.id}`;
+      await tx`update melt.child set age = ${age}, state = ${tx.json(state)}, home = ${home ? tx.json(home) : old.home && tx.json(old.home)}, at = now(), rev = ${rev}, dev = ${f.dev} where family = ${f.id} and id = ${k.id}`;
       for (const [kind, data] of changes(old.state, state)) await tx`insert into melt.event (family, child, kind, data) values (${f.id}, ${k.id}, ${kind}, ${tx.json(data)})`;
     }
     const d = state.day; if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(d?.d || '')) await tx`insert into melt.day (family, child, d, secs, jobs) values (${f.id}, ${k.id}, ${d.d}, ${Math.min(86400, Math.max(0, Math.round(d.s || 0)))}, ${Math.min(9999, Math.max(0, d.jobs | 0))}) on conflict (family, child, d) do update set secs = greatest(melt.day.secs, excluded.secs), jobs = greatest(melt.day.jobs, excluded.jobs)`;
     const sum = {}; for (const l of Array.isArray(state.log) ? state.log : []) if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(l?.d || '') && /^\w{1,20}$/.test(l.k || '')) { const s = sum[l.d + ' ' + l.k] ||= { family: f.id, child: k.id, d: l.d, k: l.k, n: 0, ok: 0, secs: 0 }; s.n++; s.ok += l.ok ? 1 : 0; s.secs += Math.min(300, l.s | 0); }
     // The list of the game holds the last 400 tasks, so an older day may be cut short there: what is known already stays.
     const rows = Object.values(sum).filter(r => now() - new Date(r.d) < 4 * DAY); if (rows.length) await tx`insert into melt.task ${tx(rows)} on conflict (family, child, d, k) do update set n = excluded.n, ok = excluded.ok, secs = excluded.secs where excluded.n >= melt.task.n`;
+    return rev;
   }
   async function snap(tx, family, c, why) {
     const [s] = await tx`insert into melt.snap (family, child, why, state, home) values (${family}, ${c.id}, ${why}, ${tx.json(c.state)}, ${c.home && tx.json(c.home)}) returning id`;
@@ -147,7 +174,7 @@ export function server({ sql, env, now = () => Date.now() }) {
     if (i.fresh || again) await say(`${again ? '🔁 Ошибка вернулась' : '⚠️ Новая ошибка'} №${i.id}, версия ${ver}. ${adminLink(`issue=${i.id}`)}`);
   }
   async function waiting(f, c) {
-    const fixes = await sql`select id, child, op, args from melt.fix where family = ${f.id} and state = 'wait' order by id limit 20`, out = [];
+    const fixes = await sql`select id, child, op, args from melt.fix where family = ${f.id} and state = 'wait' and (device is null or device = ${f.dev}) order by id limit 20`, out = [];
     for (const x of fixes) { const o = { id: Number(x.id), child: x.child, op: x.op, args: x.args }; if (x.op === 'restore') { const [s] = await sql`select s.state, s.home, c.age from melt.snap s join melt.child c on c.family = s.family and c.id = s.child where s.id = ${x.args.snap} and s.family = ${f.id} and s.child = ${x.child}`; if (!s) { await sql`update melt.fix set state = 'failed', why = 'no snap', done_at = now() where id = ${x.id}`; continue; } Object.assign(o, s); } out.push(o); }
     const [{ n }] = await sql`select count(*)::int n from melt.letter l join melt.ticket t on t.id = l.ticket where t.family = ${f.id} and l.from_us and l.read_at is null`, [{ open }] = await sql`select count(*)::int as open from melt.ticket where family = ${f.id} and status = 'open'`;
     return { fixes: out, letters: n, notice: c.notice?.[f.lang] || c.notice?.en || '', next: open ? Math.min(60, c.every) : c.every };
@@ -155,12 +182,13 @@ export function server({ sql, env, now = () => Date.now() }) {
   async function talk(f) {
     const list = await sql`select id, about, status, made_at, rated from melt.ticket where family = ${f.id} order by last_at desc limit 20`, letters = list.length ? await sql`select ticket, from_us, text, at from melt.letter where ticket = any(${list.map(t => t.id)}) order by id` : [];
     const fixes = await sql`select op, args, child, done_at from melt.fix where family = ${f.id} and state = 'done' order by id desc limit 10`;
-    return { code: f.code, tickets: list.map(t => ({ ...t, id: Number(t.id), letters: letters.filter(l => l.ticket === t.id).map(l => ({ us: l.from_us, text: l.text, at: l.at })) })), fixes };
+    const devices = await sql`select id::int, place, info, seen_at from melt.device where family = ${f.id} order by seen_at desc, id desc`;
+    return { code: f.code, email: f.email, devices: devices.map(d => ({ id: d.id, place: d.place, os: d.info.os || '', browser: d.info.browser || '', at: d.seen_at, me: d.id === Number(f.dev) })), tickets: list.map(t => ({ ...t, id: Number(t.id), letters: letters.filter(l => l.ticket === t.id).map(l => ({ us: l.from_us, text: l.text, at: l.at })) })), fixes };
   }
   // All that is kept about a family, for the parent who asks.
   async function everything(f) {
     const id = f.id, [fam] = await sql`select code, email, consent, asked_at, agreed_at, terms, lang, place, ver, device, owned, flags, seen_at from melt.family where id = ${id}`;
-    return { made: new Date(now()), family: fam, children: await sql`select id, age, state, home, since, at, gone_at from melt.child where family = ${id}`, earlier: await sql`select child, at, why, state, home from melt.snap where family = ${id} order by at`, days: await sql`select child, d, secs, jobs from melt.day where family = ${id} order by d`, tasks: await sql`select child, d, k, n, ok, secs from melt.task where family = ${id} order by d`,
+    return { made: new Date(now()), family: fam, devices: await sql`select place, ver, info, made_at, seen_at from melt.device where family = ${id} order by id`, children: await sql`select id, age, state, home, since, at, gone_at from melt.child where family = ${id}`, earlier: await sql`select child, at, why, state, home from melt.snap where family = ${id} order by at`, days: await sql`select child, d, secs, jobs from melt.day where family = ${id} order by d`, tasks: await sql`select child, d, k, n, ok, secs from melt.task where family = ${id} order by d`,
       events: await sql`select child, kind, data, at from melt.event where family = ${id} order by at`, errors: await sql`select i.message, c.at, c.ver, c.stack, c.trail, c.device from melt.crash c join melt.issue i on i.id = c.issue where c.family = ${id} order by c.at`, repairs: await sql`select child, op, args, reason, state, made_at, done_at from melt.fix where family = ${id} order by id`, letters: await sql`select t.about, l.from_us, l.text, l.at from melt.letter l join melt.ticket t on t.id = l.ticket where t.family = ${id} order by l.id`, notes: await sql`select text, at from melt.note where family = ${id} order by id` };
   }
   async function erase(f, by) { await sql`delete from melt.family where id = ${f.id}`; await log(by, 'erase', f.code); }
@@ -173,8 +201,8 @@ export function server({ sql, env, now = () => Date.now() }) {
   const family = async code => { const [f] = await sql`select * from melt.family where code = ${text(code, 20, true).toUpperCase()}`; return f || stop(404, 'family'); };
   const passOk = p => typeof p === 'string' && p.length >= 12 && p.length <= 200 ? p : stop(400, 'password');
   const loginOk = l => /^[a-z0-9._-]{3,30}$/.test(l = text(l, 30).toLowerCase()) ? l : stop(400, 'loginname');
-  async function command(tx, me, f, child, op, args, reason, batch = '') {
-    const [x] = await tx`insert into melt.fix (family, child, op, args, reason, by, batch) values (${f.id}, ${child}, ${op}, ${tx.json(args)}, ${reason}, ${me.login}, ${batch}) returning id`; return Number(x.id);
+  async function command(tx, me, f, child, op, args, reason, batch = '', dev = null) {
+    const [x] = await tx`insert into melt.fix (family, child, op, args, reason, by, batch, device) values (${f.id}, ${child}, ${op}, ${tx.json(args)}, ${reason}, ${me.login}, ${batch}, ${dev}) returning id`; return Number(x.id);
   }
   // Who a mass repair or a letter is for.
   function chosen(s = {}) {
@@ -217,8 +245,8 @@ export function server({ sql, env, now = () => Date.now() }) {
     }],
     family: [1, async (me, b) => {
       const f = await family(b.code), id = f.id; const [local, host] = f.email.split('@');
-      const { secret: _, id: __, email: ___, ...open } = f;
-      return { family: { ...open, email: `${local.slice(0, 1)}•••@${host}` }, children: await sql`select id, age, state, home, since, at, gone_at from melt.child where family = ${id} order by id`, snaps: await sql`select id::int, child, at, why, (state->>'coins')::float coins, (state->>'isle')::int isle, (state->>'open')::int as open, (state->>'jobs')::int jobs from melt.snap where family = ${id} order by at desc limit 120`,
+      const { id: _, email: __, ...open } = f;
+      return { family: { ...open, email: `${local.slice(0, 1)}•••@${host}` }, devices: await sql`select id::int, place, ver, info, made_at, seen_at from melt.device where family = ${id} order by seen_at desc`, children: await sql`select id, age, state, home, since, at, gone_at from melt.child where family = ${id} order by id`, snaps: await sql`select id::int, child, at, why, (state->>'coins')::float coins, (state->>'isle')::int isle, (state->>'open')::int as open, (state->>'jobs')::int jobs from melt.snap where family = ${id} order by at desc limit 120`,
         days: await sql`select child, to_char(d, 'YYYY-MM-DD') d, secs, jobs from melt.day where family = ${id} and d > now() - interval '60 days' order by d`, tasks: await sql`select child, k, sum(n)::int n, sum(ok)::int ok, sum(secs)::int secs from melt.task where family = ${id} group by 1, 2 order by 1, 2`, events: await sql`select child, kind, data, at from melt.event where family = ${id} order by at desc limit 150`,
         crashes: await sql`select c.id::int, c.issue::int, i.message, i.status, c.at, c.ver, c.stack, c.trail, c.device, c.n from melt.crash c join melt.issue i on i.id = c.issue where c.family = ${id} order by c.at desc limit 40`, fixes: await sql`select id::int, child, op, args, reason, state, why, by, made_at, done_at, snap::int from melt.fix where family = ${id} order by id desc limit 60`,
         tickets: await sql`select id::int, about, status, made_at, last_at from melt.ticket where family = ${id} order by last_at desc`, notes: await sql`select id::int, by, text, at from melt.note where family = ${id} order by id desc` };
@@ -229,8 +257,9 @@ export function server({ sql, env, now = () => Date.now() }) {
     tags: [2, async (me, b) => { const f = await family(b.code), tags = [...new Set((Array.isArray(b.tags) ? b.tags : []).map(t => text(t, 30)).filter(Boolean))].slice(0, 10); await sql`update melt.family set tags = ${tags} where id = ${f.id}`; return {}; }],
     fix: [2, async (me, b) => {
       const f = await family(b.code), o = OPS[b.op], reason = text(b.reason, 300, true); if (f.consent !== 'yes') stop(400, 'consent'); if (!okFix(b.op, b.args)) stop(400, 'fix'); if (b.op === 'coins' && me.role !== 'owner' && Math.abs(b.args.n) > 500) stop(403, 'role');
-      let child = null; if (o.who === 'child') { child = whole(b.child); const [c] = await sql`select id from melt.child where family = ${f.id} and id = ${child}`; if (!c) stop(404, 'child'); } if (b.op === 'restore') { const [s] = await sql`select id from melt.snap where id = ${b.args.snap} and family = ${f.id} and child = ${child}`; if (!s) stop(404, 'snap'); }
-      const id = await command(sql, me, f, child, b.op, b.args, reason); await log(me.login, 'fix', f.code, { op: b.op, args: b.args, child, reason, fix: id }); return { id };
+      let child = null; if (o.who === 'child') { child = whole(b.child); const [c] = await sql`select id from melt.child where family = ${f.id} and id = ${child}`; if (!c) stop(404, 'child'); } if (b.op === 'restore') { const [s] = await sql`select id from melt.snap where id = ${b.args.snap} and family = ${f.id} and child = ${child}`; if (!s) stop(404, 'snap'); await sql`update melt.child set gone_at = null, rev = rev + 1, dev = null where family = ${f.id} and id = ${child} and gone_at is not null`; }
+      let dev = null; if (o.here && b.device) { dev = whole(b.device); const [x] = await sql`select id from melt.device where id = ${dev} and family = ${f.id}`; if (!x) stop(404, 'device'); }
+      const id = await command(sql, me, f, child, b.op, b.args, reason, '', dev); await log(me.login, 'fix', f.code, { op: b.op, args: b.args, child, reason, fix: id }); return { id };
     }],
     unfix: [2, async (me, b) => { const [x] = await sql`update melt.fix x set state = 'off', done_at = now() from melt.family f where x.id = ${whole(b.id)} and x.state = 'wait' and f.id = x.family returning f.code, x.op`; if (!x) stop(409, 'late'); await log(me.login, 'unfix', x.code, { fix: b.id, op: x.op }); return {}; }],
     erase: [3, async (me, b) => { const f = await family(b.code); if (text(b.sure, 20).toUpperCase() !== f.code) stop(400, 'sure'); await erase(f, me.login); return {}; }],
@@ -252,7 +281,7 @@ export function server({ sql, env, now = () => Date.now() }) {
     many: [3, async (me, b) => {
       const s = b.to || {}, [{ n }] = await sql`select count(*)::int n ${chosen(s)}`, some = await sql`select f.code, f.ver, f.place, f.seen_at ${chosen(s)} order by f.seen_at desc limit 10`; if (!b.go) return { n, some };
       if (b.n !== n) stop(409, 'changed'); const reason = text(b.reason, 300, true), isLetter = b.op === 'letter'; if (!isLetter && (!BULK.includes(b.op) || !okFix(b.op, b.args))) stop(400, 'fix'); const batch = b64(random(6)), words = {}; if (isLetter) { for (const l of LANGS) if (b.text?.[l]) words[l] = text(b.text[l], 4000); if (!words.en) stop(400, 'english'); }
-      await sql.begin(async tx => { for (const f of await tx`select f.* ${chosen(s)}`) if (isLetter) await ours(tx, me, f, words[f.lang] || words.en, false); else if (OPS[b.op].who === 'family') await command(tx, me, f, null, b.op, b.args, reason, batch); else for (const c of await tx`select id from melt.child where family = ${f.id} and gone_at is null`) await command(tx, me, f, c.id, b.op, b.args, reason, batch); });
+      await sql.begin(async tx => { for (const f of await tx`select f.* ${chosen(s)}`) if (isLetter) await ours(tx, me, f, words[f.lang] || words.en, false); else if (OPS[b.op].here) for (const x of await tx`select id from melt.device where family = ${f.id}`) await command(tx, me, f, null, b.op, b.args, reason, batch, x.id); else if (OPS[b.op].who === 'family') await command(tx, me, f, null, b.op, b.args, reason, batch); else for (const c of await tx`select id from melt.child where family = ${f.id} and gone_at is null`) await command(tx, me, f, c.id, b.op, b.args, reason, batch); });
       await log(me.login, 'many', '', { op: b.op, args: b.args, to: s, n, reason, batch }); return { n, done: true };
     }],
     pretend: [3, async (me, b) => { const had = await unpretend(sql), n = b.on ? await pretend(sql, now()) : 0; await log(me.login, 'pretend', '', { on: !!b.on }); return { had, n }; }],

@@ -11,10 +11,10 @@ export async function pretend(sql, now = Date.now(), many = 48) {
   const fams = [], plan = [];
   for (let i = 0; i < many; i++) {
     const since = now - int(1, 45) * DAY - int(0, 80000) * 1000, dev = pick(DEV), place = /^Android/.test(dev.os) && r() < .5 ? 'android' : 'web', loyal = r() ** 1.4, asked = i > many - 4;
-    fams.push({ code: familyCode(), secret: await sha(newKey()), email: `family${i + 1}@example.com`, consent: asked ? 'asked' : 'yes', asked_at: at(asked ? now - int(1, 5) * DAY : since), agreed_at: asked ? null : at(since + 3e5), terms: '2027-01', lang: pick(['en', 'en', 'en', 'es', 'ru', 'pt', 'fr']), place, ver: pick(['2.2', '2.2', '2.2', '2.1']), device: sql.json(asked ? {} : dev), made_up: true });
+    fams.push({ code: familyCode(), email: `family${i + 1}@example.com`, consent: asked ? 'asked' : 'yes', asked_at: at(asked ? now - int(1, 5) * DAY : since), agreed_at: asked ? null : at(since + 3e5), terms: '2027-01', lang: pick(['en', 'en', 'en', 'es', 'ru', 'pt', 'fr']), place, ver: pick(['2.2', '2.2', '2.2', '2.1']), device: sql.json(asked ? {} : dev), made_up: true });
     plan.push({ since, loyal, asked });
   }
-  const made = (await put('family', fams, true)).sort((a, b) => Number(a.id) - Number(b.id)), kids = [], days = [], tasks = [], events = [], snaps = [], upd = [];
+  const made = (await put('family', fams, true)).sort((a, b) => Number(a.id) - Number(b.id)), devs = [], kids = [], days = [], tasks = [], events = [], snaps = [], upd = [];
   for (const [i, f] of made.entries()) {
     const p = plan[i]; if (p.asked) continue; let seen = p.since, flags = new Set(), top = 0;
     for (let id = 1; id <= (r() < .35 ? 2 : 1); id++) {
@@ -32,7 +32,8 @@ export async function pretend(sql, now = Date.now(), many = 48) {
     }
     upd.push({ id: f.id, seen: at(seen), owned: Array.from({ length: top + 1 }, (_, q) => q), flags });
   }
-  await put('child', kids); await put('day', days); await put('task', tasks); await put('event', events); await put('snap', snaps);
+  for (const [i, f] of made.entries()) { const n = plan[i].asked ? 1 : i % 4 === 1 ? 2 : 1; for (let q = 0; q < n; q++) { const d = q ? DEV[(i + 2) % DEV.length] : f.device; devs.push({ family: f.id, secret: await sha(newKey()), place: q ? 'web' : f.place, ver: f.ver, info: sql.json(d), made_at: at(plan[i].since + q * DAY), seen_at: at(plan[i].since + (1 + q) * DAY) }); } }
+  await put('device', devs); await put('child', kids); await put('day', days); await put('task', tasks); await put('event', events); await put('snap', snaps);
   const ok = made.filter((f, i) => !plan[i].asked), ERR = [['Cannot read properties of undefined (reading \'by\')', 'openJob', 7], ['The picture was lost (webglcontextlost)', 'picture', 4], ['QuotaExceededError: the storage is full', 'set', 2], ['Failed to fetch', 'load', 3]];
   for (const [message, place, n] of ERR) {
     const mark = 'made-up ' + place, [i] = await sql`insert into melt.issue ${sql({ mark, message, place, n: 0, first_at: at(now - 9 * DAY), last_at: at(now - 36e5) })} on conflict (mark) do update set n = 0 returning id`, rows = [];

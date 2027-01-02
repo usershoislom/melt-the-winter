@@ -24,3 +24,4 @@ dialog{border:0;border-radius:16px;padding:18px;background:var(--card);color:var
 .login{max-width:380px;margin:8vh auto;display:grid;gap:14px}.login form{display:grid;gap:12px}.qr{background:#fff;padding:10px;border-radius:12px;width:max-content;max-width:100%}.qr img{display:block;width:220px;height:220px;image-rendering:pixelated}
 @media(max-width:560px){main{padding:12px 10px 50px}.card{padding:13px}.say{margin-right:14px}.say.us{margin-left:14px}}
 .two{align-items:start}.warnbox+.warnbox,p+.warnbox{margin-top:8px}.card .card{margin-top:14px}td .row{flex-wrap:nowrap}td button{min-height:32px;padding:3px 10px;font-size:14px}
+[hidden]{display:none!important}
