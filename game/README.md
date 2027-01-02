@@ -28,7 +28,17 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - Shut islands lie under the weather of their world, on the sea (`weather` in `sea.js`) and on the map (`storm`); a little of their ground shows through.
 
 - In the Android app `STORE` (`ui.js`) is true: the name is Melt It, and what is sold follows `modes.android`. The buttons for testing are there only in the mode `test`.
-- The privacy policy is `text-privacy.js`, five languages. `family.js` shows it in the settings of the grown-ups, `build.py` makes the page `/privacy/` of the site from it. It tells of the shop, gift codes and Google Play, and that nothing about the family is sent, which is true only while `SERVER` in `link.js` is empty; `build.py` refuses to build otherwise.
+- The privacy policy is `text-privacy.js`, five languages, the others in their packs (`P.…`, pages `/privacy/<code>/`). `family.js` shows it in the settings of the grown-ups, `build.py` makes the page `/privacy/` of the site from it. It tells of the shop, gift codes and Google Play, and that nothing about the family is sent, which is true only while `SERVER` in `link.js` is empty; `build.py` refuses to build otherwise.
+
+## Languages
+
+- English, Spanish, French, Portuguese and Russian are in the code (`text-*.js`). Every other language is a pack, `lang/<code>.json`, which is fetched only when somebody chooses it; `lang.js` (`SPEAK`) brings it, puts it into the same tables (`TEXT`, `FAMILY`, `NAMES`, `PRIVACY`…) and shows in English what it lacks. So a new English line breaks nothing.
+- A pack holds the words by the place of the English line: `F.pin` is `FAMILY.en.pin`. `{0}` is the first value, `{0|one|many}` a form that follows the number, `a || b` is b when the last value is missing. `letters` is the alphabet for the task with the first letter, `D.0` to `D.6` the days from Sunday.
+- To add a language: a line in `LANGS` (`lang.js`), a flag `flag-<code>` in `icons.js` or a letter as its sign, the pack, letters in `font.css` when Balsamiq Sans lacks them. `node test/lang.mjs --list` prints the lines to translate, `--fill` copies lines that stand twice, without an option it checks all packs, `--snap` remembers the English the packs were made from.
+- After a change of an English line `node test/lang.mjs` names it until it is translated anew and `--snap` is run.
+- Arabic is read from right to left: `#sheet` and `#toast` get `dir="rtl"`, sums, rows, keys and the play itself stay. In the styles of windows use `margin-inline-start` and the like, never left and right.
+- Uzbek is written in the alphabet of the law signed on 21 October 2026 (Ş, Ç, Ö, Ğ), official from 22 April 2027. The numerals are 0 to 9 in all languages.
+- None of the packs was checked by a native speaker. The server knows only the five languages of the code for letters and news; the others get English.
 
 ## What the app wrappers rely on (keep when changing the game)
 
@@ -86,6 +96,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - `node test/tasks.mjs` makes 30,000 tasks of all kinds and levels and checks every answer.
 - `node test/help.js` and `node test/admin.js` try the account, several devices and help from support with a local server, see `server/README.md`.
 - `node test/shop.js` tries selling, gifts, sales and old saves with a made-up Google Play; `node test/shop-admin.js` the page «Магазин», `node test/store.js` the built Android game.
+- `node test/langs.js [ar,kk] [folder of pictures]` opens every window in every language on a small phone and finds words that do not fit; `node test/langs-offline.js` tries a pack in the built site without the internet.
 - `node test/family.js` goes through the setup of old families, codes, pause, time, goal and rewards.
 - `node test/play.js 0` plays an island to the end without drawing (0 to 11) and reports errors, foot sliding and leg stretch. `node test/sounds.js` checks turns, pitch and loudness.
 - `node test/home/story.js` plays the home island from the first tree to the second house, `node test/home/touch.js` uses real touches.

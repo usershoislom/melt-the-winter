@@ -32,7 +32,7 @@ const SHOP = (() => {
   // What is on sale. On Android the sets and prices from the admin page, each of them only if Google Play has it too. A set for checking the payment is seen only on a device where such a code was typed. The site has no prices: there the next island opens by itself.
   const goods = () => place === 'web' ? all().slice(1).map(i => ({ isles: [i], usd: 0 })) : v.lots.filter(l => (!l.check || F?.check) && (!sells() || play?.prices?.[sku(l.isles)]));
   // In millionths, as Google counts, in the money of the buyer's country; 0 is not known.
-  const sum = l => sells() ? play?.sums?.[sku(l.isles)] || 0 : l.usd * 1e4, money = n => new Intl.NumberFormat({ pt: 'pt-BR' }[S.lang] || S.lang, { style: 'currency', currency: sells() ? play.money : 'USD' }).format(n / 1e6);
+  const sum = l => sells() ? play?.sums?.[sku(l.isles)] || 0 : l.usd * 1e4, money = n => SPEAK.money(n / 1e6, S.lang, sells() ? play.money : 'USD');
   // The same closed islands bought with the other sets, the cheapest way. Infinity: there is no other way.
   function apart(l) { const shut = l.isles.filter(i => !has(i)), end = shut.at(-1), rest = goods().filter(x => x !== l && !x.check && sum(x) && x.isles.every(i => has(i) || shut.includes(i))), from = i => { while (i <= end && has(i)) i++; return i > end ? 0 : Math.min(Infinity, ...rest.filter(x => x.isles.includes(i)).map(x => sum(x) + from(x.isles.at(-1) + 1))); }; return from(l.isles[0]); }
   // What can be bought when island i is the next closed one: never anything that leaves it out, and a set with islands the family has only if it is still the cheaper way.

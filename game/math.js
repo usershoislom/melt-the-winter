@@ -73,8 +73,8 @@ const MAKE = {
     return { kind: 'clock', h, m, opts: shuffle([...opts]), ans: say(h, m) };
   },
   letter(lv, lang, names) {
-    const who = pick(KINDS.animals), word = names[who.slice(4)].normalize('NFD').replace(/([AEIOUaeiouCc])[\u0300-\u036f]/g, '$1').normalize('NFC').toUpperCase(), first = word[0], all = LETTERS[lang] || LETTERS.en, at = all.indexOf(first), opts = new Set([first]);
-    if (lv === 3) for (const c of word.slice(1)) if (all.includes(c) && opts.size < 3) opts.add(c);
+    const who = pick(KINDS.animals), all = LETTERS[lang] || LETTERS.en, word = names[who.slice(4)], first = SPEAK.letter(word, lang, all), at = all.indexOf(first), opts = new Set([first]);
+    if (lv === 3) for (const c of word.slice(1).toLocaleUpperCase(lang)) if (all.includes(c) && opts.size < 3) opts.add(c);
     while (opts.size < (lv === 1 ? 3 : 4)) opts.add(lv === 1 ? pick([...all]) : all[(at + rnd(-6, 6) + all.length) % all.length]);
     return { kind: 'letter', who, opts: shuffle([...opts]), ans: first };
   },

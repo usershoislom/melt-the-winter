@@ -26,8 +26,8 @@ self.addEventListener('fetch', e => {
 
 // Saves everything a version needs, one file after another. Only when all of it is here does the kept page change and the old files go.
 let filling = null;
-async function fill({ version, files, more, pages }) {
-  const box = await caches.open(BOX), all = [...files, ...more, ...pages].map(here), get = async (f, how) => { const r = await fetch(here(f), how); if (!r.ok) throw Error(f + ' ' + r.status); return r; };
+async function fill({ version, files, more, pages, spare = [] }) {
+  const box = await caches.open(BOX), all = [...files, ...more, ...pages, ...spare].map(here), get = async (f, how) => { const r = await fetch(here(f), how); if (!r.ok) throw Error(f + ' ' + r.status); return r; };
   for (const f of files) if (!await box.match(here(f))) await box.put(here(f), await get(f));
   const fresh = []; for (const f of pages) { const r = await get(f, { cache: 'no-cache' }); if (!(await r.clone().text()).includes(version)) return; fresh.push([here(f), r]); }
   for (const f of more) await box.put(here(f), await get(f, { cache: 'no-cache' }));
