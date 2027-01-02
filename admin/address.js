@@ -1,2 +1,2 @@
-// The address of the support server. build.py writes here the one from game/link.js.
-const SERVER = '';
+// The address of the support server on Supabase. It is no secret: without signing in it answers nothing. The game has its own in game/link.js.
+const SERVER = 'https://tlxootbyewbpyrwrjohd.supabase.co/functions/v1/melt';

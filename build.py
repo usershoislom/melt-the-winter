@@ -16,6 +16,7 @@ PAGES = ('index.html', 'home.html')   # the game, and Pip's own island with the 
 VER = re.search(r"versionName = '([^']+)'", (ROOT / 'android/app/build.gradle').read_text('utf-8'))[1]
 SERVER = re.search(r"const SERVER = '([^']*)'", (GAME / 'link.js').read_text('utf-8'))[1]
 HOST = re.match(r'https://[\w.-]+', SERVER)
+DESK = re.search(r"const SERVER = '([^']*)'", (ROOT / 'admin/address.js').read_text('utf-8'))[1]   # the same one for the admin page, which is there before the game asks anybody
 ASK = f" connect-src 'self' data: blob: {HOST[0]};" if HOST else ''
 # The page may load and ask only its own files, and the support server when there is one: nothing of the family can be sent anywhere else,
 # whatever gets into the page.
@@ -51,6 +52,8 @@ def game_files():
     # Nobody is asked for data before the notice says who asks (shell/web/owner.js).
     if SERVER and (not HOST or re.search(r": ''", (SHELL / 'web/owner.js').read_text('utf-8'))):
         problems.append('link.js has a SERVER, but its address is not https or shell/web/owner.js does not name the owner yet')
+    if SERVER and SERVER != DESK:
+        problems.append('game/link.js and admin/address.js name different servers')
     if problems:
         sys.exit('Not built:\n  ' + '\n  '.join(problems))
     return files, pages
@@ -125,11 +128,10 @@ def main():
     lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png'], 'pages': ['./', 'home.html']})
     for p in [*extra, SHELL / 'web/sw.js']:
         shutil.copyfile(p, WEB / p.name)
-    # The page for parents exists together with the support server; the admin page is laid beside the game too, and is of no use without signing in.
+    # The admin page is laid beside the game, and is of no use without signing in. The page for parents comes when the game has a server.
+    shutil.copytree(ROOT / 'admin', WEB / 'admin')
+    (WEB / 'admin/index.html').write_text((ROOT / 'admin/index.html').read_text('utf-8').replace('%SERVER%', re.match(r'https://[\w.-]+', DESK)[0]), 'utf-8', newline='\n')
     if SERVER:
-        shutil.copytree(ROOT / 'admin', WEB / 'admin')
-        for n, old, new in (('index.html', '%SERVER%', HOST[0]), ('address.js', "SERVER = ''", f"SERVER = '{SERVER}'")):
-            (WEB / 'admin' / n).write_text((ROOT / 'admin' / n).read_text('utf-8').replace(old, new), 'utf-8', newline='\n')
         for n in ('help.html', 'help-page.js', 'help-text.js', 'owner.js'):
             (WEB / n).write_text((SHELL / 'web' / n).read_text('utf-8').replace('%SERVER%', HOST[0] if n == 'help.html' else SERVER), 'utf-8', newline='\n')
     print(f'Built version {version}: web/, Android and iOS ({len(files)} game files in {len(out)}, {sum(map(len, out.values())) / 1e6:.1f} MB{"" if esbuild() else ", code not shrunk"})')
