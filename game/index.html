@@ -340,7 +340,7 @@ label{display:block;margin-bottom:6px}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .picks.four{grid-template-columns:repeat(auto-fit,minmax(94px,1fr))}
 .picks.ages{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.picks.langs{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.picks.langs{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));max-height:250px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
 .picks button{text-align:start;background:#fff;border:3px solid var(--line);padding:8px 12px;line-height:1.25;min-height:52px}
 .picks.four button,.picks.ages button{text-align:center;padding:0}
 .picks b,.picks span{display:block}
@@ -381,7 +381,8 @@ select{font:inherit;color:inherit;background:#fff;border:3px solid var(--line);b
 .forgrown{display:flex;gap:10px;background:var(--sand);border-radius:16px;padding:10px 14px;margin:12px 0 0;text-align:start;line-height:1.35}
 h2.mid{display:block}h2.mid .i{display:block;margin:0 auto}.mid{text-align:center;margin-inline:0!important}h2.mid .i{width:54px;height:54px}
 .steps3{display:flex;justify-content:center;gap:10px;margin:2px 0 12px}.steps3 i{width:14px;height:14px;border-radius:50%;background:var(--line)}.steps3 i.on{width:34px;border-radius:8px;background:var(--green)}.steps3 i.was{background:var(--green)}
-.flags{display:grid;grid-template-columns:1fr 1fr;gap:12px}.flags button{display:grid;justify-items:center;gap:0;background:#fff;border:4px solid var(--line);border-radius:26px;padding:4px 6px 12px;font-size:20px}.flags button:last-child:nth-child(odd){grid-column:1/3}.flags .i{width:104px;height:88px}
+.flags{display:grid;grid-template-columns:1fr 1fr;gap:12px}.flags button{display:grid;justify-items:center;gap:0;background:#fff;border:4px solid var(--line);border-radius:26px;padding:4px 6px 12px;font-size:20px}.flags .i{width:104px;height:88px}
+.flags{grid-template-columns:repeat(6,minmax(0,1fr))}.flags button{grid-column:span 2;font-size:13px;line-height:1.15;border-width:3px;border-radius:18px;padding:0 2px 9px;align-content:start;overflow-wrap:anywhere}.flags button:nth-child(-n+2){grid-column:span 3;font-size:20px;padding-bottom:12px}.flags button:nth-child(n+3) .i{width:58px;height:50px}
 .flags button[aria-pressed=true],.heroes button[aria-pressed=true]{border-color:var(--green);background:#e4f4dd}
 .naming{display:grid;grid-template-columns:1fr 72px;gap:10px}.naming input{font:700 26px/1 "Balsamiq Sans","Comic Neue",sans-serif;color:var(--ink);text-align:center;height:72px;border-radius:22px;border:4px solid var(--green);background:#fff;padding:0 10px;min-width:0;width:100%}.dice{background:var(--sand);border-radius:22px;padding:0;display:grid;place-items:center}.dice .i{width:46px;height:46px}.dice:active .i{transform:rotate(90deg)}
 .nicks{justify-content:center;margin-top:14px}.nicks button{font-size:19px;min-height:48px;padding:4px 16px}
@@ -414,7 +415,7 @@ textarea{font:inherit;color:inherit;background:#fff;border:3px solid var(--line)
 .newcard{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#eef6ea;border:3px solid #8fd07f;border-radius:20px;padding:12px 14px;margin-bottom:12px}.newcard .i{width:44px;height:44px}.newcard div{flex:1 1 200px}.newcard p{margin:2px 0 0}.newcard .soft{width:auto;margin:0;padding:0 20px;background:var(--sun)}
 .safe{display:flex;gap:10px;align-items:flex-start;background:#eef6ea;border-radius:18px;padding:12px 14px;margin-top:12px}.safe .i{width:26px;height:26px;flex:none}.trouble{background:#ffe0d6;color:#8f2415;border-radius:16px;padding:10px 14px;font-weight:700}
 .codeline{display:flex;align-items:center;gap:5px}.codeline .i{width:18px;height:18px}.codeline b{display:inline!important;font-size:17px!important}.soft.back{width:auto;padding:0 16px;margin:0}.soft.back .i{transform:scaleX(-1);width:20px;height:20px}.own small{display:block;color:#4d6273}.own .i{width:22px;height:22px;vertical-align:-5px;margin-inline-end:6px}
-@media(max-height:460px){.flags{grid-template-columns:repeat(5,1fr)}.flags button:last-child:nth-child(odd){grid-column:auto}.flags .i{width:70px;height:60px}.heroes{grid-template-columns:repeat(6,1fr)}#side{grid-template-columns:1fr 1fr}.photo{grid-template-columns:auto 1fr;padding-top:0}.flags button{font-size:16px}#photoPic{height:calc(100vh - 60px);grid-row:1/4}.tints{justify-self:start;gap:6px;margin-left:8px}.tints button{width:44px;height:44px}}
+@media(max-height:460px){.flags{grid-template-columns:repeat(6,minmax(0,1fr))}.flags button,.flags button:nth-child(-n+2){grid-column:auto;font-size:14px}.flags .i{width:58px;height:50px}.heroes{grid-template-columns:repeat(6,1fr)}#side{grid-template-columns:1fr 1fr}.photo{grid-template-columns:auto 1fr;padding-top:0}#photoPic{height:calc(100vh - 60px);grid-row:1/4}.tints{justify-self:start;gap:6px;margin-left:8px}.tints button{width:44px;height:44px}}
 #fade{position:absolute;inset:0;background:#dff1fa;opacity:0;pointer-events:none;transition:opacity .4s;display:grid;place-items:center;z-index:6}
 #fade.on{opacity:1}
 #fade .i{width:110px;height:110px;animation:spin 3s linear infinite}
@@ -433,7 +434,7 @@ textarea{font:inherit;color:inherit;background:#fff;border:3px solid var(--line)
 .buying h2{padding-inline-end:56px;min-height:44px}
 /* Languages. The names to choose from are drawn with the letters of the device, so that choosing one does not fetch the letters of all. Arabic and other languages read from
    right to left turn the windows round; sums, rows and the play itself stay as they are. */
-.langs b,.flags b{font-family:system-ui,sans-serif}[aria-busy=true]{animation:wait .5s ease-in-out infinite alternate}.picks.langs button{display:flex;align-items:center;gap:8px}
+.langs b,.flags b{font-family:system-ui,sans-serif}[aria-busy=true]{animation:wait .5s ease-in-out infinite alternate}.picks.langs button{display:flex;align-items:center;gap:6px;padding:6px 6px;font-size:14px}:lang(ko){word-break:keep-all}
 [dir=rtl] :is(.eq,.wagons,.chainrow,.balances,.keys,.digits,.pins,.week,.islepick,.bubble,.badge,.packs,.stars,.three3,.steps3,.letter){direction:ltr}
 [dir=rtl] .tagged{display:inline-block}[dir=rtl] #gate .num{direction:ltr}[dir=rtl] :is(.nums span,.count,.worldcount){unicode-bidi:plaintext}
 [dir=rtl] .arw,#toast[dir=rtl] .arw{transform:scaleX(-1)}[dir=rtl] .soft.back .i,[dir=rtl] .goon .prev .i,[dir=rtl] :is(.eq,.chainrow) .arw{transform:none}
