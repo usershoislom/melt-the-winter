@@ -18,10 +18,11 @@ VER = re.search(r"versionName = '([^']+)'", (ROOT / 'android/app/build.gradle').
 SERVER = re.search(r"const SERVER = '([^']*)'", (GAME / 'link.js').read_text('utf-8'))[1]
 HOST = re.match(r'https://[\w.-]+', SERVER)
 DESK = re.search(r"const SERVER = '([^']*)'", (ROOT / 'admin/address.js').read_text('utf-8'))[1]   # the same one for the admin page, which is there before the game asks anybody
-ASK = f" connect-src 'self' data: blob: {HOST[0]};" if HOST else ''
+SHOPS = re.search(r"const SHOPS = '([^']*)'", (GAME / 'shop.js').read_text('utf-8'))[1]   # where the game asks what is sold (game/shop.js), without saying who it is
+ASK = f" connect-src 'self' data: blob: {' '.join(sorted({re.match(r'https://[\w.-]+', a)[0] for a in (SERVER, SHOPS) if a}))};" if SERVER or SHOPS else ''
 # The address of the game, and the one it had until January 2027. Saves belong to an address: move.html and moved.js carry them over.
 SITE, OLD = 'https://playmeltit.com/', 'https://usershoislom.github.io'
-# The page may load and ask only its own files, and the support server when there is one: nothing of the family can be sent anywhere else,
+# The page may load and ask only its own files, and our server for the shop and, when there are accounts, for support: nothing of the family can be sent anywhere else,
 # whatever gets into the page.
 GUARD = '''<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none';''' + ASK + ''' frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -49,7 +50,7 @@ def game_files():
             problems.append(f'{page} has no plain <head> tag to add the shell to')
     for p in files:
         if p.suffix in ('.js', '.html', '.css') and p.name not in ('three.global.js', 'unpack.js', 'gunzip.js'):
-            for url in re.findall(r'''["'(](https?://[^"')\s]+)''', p.read_text('utf-8')):
+            for url in re.findall(r'''["'(](https?://[^"')\s]+)''', p.read_text('utf-8').replace(f"const SHOPS = '{SHOPS}'", '')):
                 if not url.startswith('http://www.w3.org/') and not (SERVER and url == SERVER and p.name == 'link.js'):
                     problems.append(f'{p.name} uses an outside address: {url}')
     # Nobody is asked for data before the notice says who asks (shell/web/owner.js).

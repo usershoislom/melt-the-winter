@@ -45,7 +45,7 @@ const fly = (p, n) => { SOUND.play('coin'); for (let i = 0; i < n; i++) bit(C.go
 const buzz = ms => { try { if (F.sound) navigator.vibrate?.(ms); } catch { /* no motor */ } };
 
 const paidRate = () => 1 + .25 * S.house, chestPay = lock => CHESTPRIZE * (lock ? 2 : 1);
-const worth = () => S.tut < 3 ? Math.max(PRICE.tool[0] - S.coins, PAY[0]) : Math.max(1, Math.round(PAY[S.pack] * Math.min(1, S.fill / TANK[S.pack]) * paidRate())) + mateCoins();
+const worth = () => S.tut < 3 ? Math.max(price('tool') - S.coins, PAY[0]) : Math.max(1, Math.round((PAY[S.pack] * Math.min(1, S.fill / TANK[S.pack]) * paidRate() + mateCoins()) * SHOP.v.tune.coins / 100));
 
 // Enough to bring to the campfire. The very last load of an island is brought there after the big cheer.
 const cooks = () => S.last ? !finale || finale > 4.5 : !S.won && !finale && S.fill >= cap() * (S.tut < 3 ? 1 : .4);
@@ -73,7 +73,7 @@ function step(dt) {
   if (S.heat > 0) S.heat -= dt;
   // A full backpack holds nothing more: the tool rests until it is emptied at the campfire.
   const hot = S.heat > 0 ? 1.5 : 1, how = W.melts[S.tool]; let got = 0;
-  if (!S.won && !stuffed) { const [r, rate] = TOOL[S.tool], rr = r * (hot > 1 ? 1.35 : 1) * (1 + .15 * flow), ahead = how === 'gust' || how === 'scoop' ? .75 : .55; got = melt(hero.x + Math.sin(hero.a) * rr * ahead, hero.z + Math.cos(hero.a) * rr * ahead, rr, rate / W.hard * hot * (1 + .3 * flow) * (S.mill ? 1.2 : 1), dt, how, hero.a); }
+  if (!S.won && !stuffed) { const r = TOOL[S.tool][0], rate = TOOL[S.tool][1] * SHOP.v.tune.speed / 100, rr = r * (hot > 1 ? 1.35 : 1) * (1 + .15 * flow), ahead = how === 'gust' || how === 'scoop' ? .75 : .55; got = melt(hero.x + Math.sin(hero.a) * rr * ahead, hero.z + Math.cos(hero.a) * rr * ahead, rr, rate / W.hard * hot * (1 + .3 * flow) * (S.mill ? 1.2 : 1), dt, how, hero.a); }
   if (stuffed && sink > .3 && il > .08 && !S.won) { if ((blocked += dt) > 1.1) { blocked = -5; nudgeHome(); } } else if (blocked > 0) blocked = 0;
   // Clearing without a break warms Pip up: wider and faster.
   flow = clamp(flow + (got ? dt / 5 : -dt / 1.6));
@@ -150,13 +150,13 @@ function solved() {
   if (won) { S.focus = S.focus.filter(k => k !== t.k); if (S.reward) S.owed = [...S.owed, { k: t.k, r: S.reward }].slice(-20); }
   if (job.elder) { S.jobs++; dayTask(); earn(n); const done = job.done + 1; if (won) { close(); skillWon(t.k); } else openJob({ elder: true, done }); hud(); save(); return; }
   if (chest) { S.puzzles++; dayTask(); close(); take(chest); } else {
-    S.jobs++; S.work++; dayTask(); earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { if (S.won) m.fill = 0; m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= PRICE.tool[0] && !S.tool ? 3 : 9; close(); fox.spin = .5; toast('coin', n, T.earned(n));
+    S.jobs++; S.work++; dayTask(); earn(n); cook(n); S.fill = 0; S.by = {}; wasFull = false; mates.forEach(m => { if (S.won) m.fill = 0; m.sum = m.fill; m.loads = 0; if (m.sit) { m.hop = 1; m.wait = 0; } }); if (S.tut < 3) S.tut = S.coins >= price('tool') && !S.tool ? 3 : 9; close(); fox.spin = .5; toast('coin', n, T.earned(n));
     if (S.last) { S.last = 0; cheer = 3; burst(CAMP.x, CAMP.z, [C.red, C.sun, C.blue, C.pink, C.white], 60, 3); }
   }
   if (won) { burst(hero.x, hero.z, [C.sun, C.red, C.white, C.blue], 60, 2); SOUND.play('win'); skillWon(t.k); }
   hud(); save();
 }
-function dayTask() { S.day.jobs++; if (!S.goal || S.day.goal || S.day.jobs < S.goal) return; S.day.goal = 1; earn(DAYPRIZE); setTimeout(() => { if (S.day.goal) toast('cup', DAYPRIZE, T.goalDone, 5000); }, 2700); }
+function dayTask() { S.day.jobs++; if (!S.goal || S.day.goal || S.day.jobs < S.goal) return; S.day.goal = 1; earn(SHOP.prize); setTimeout(() => { if (S.day.goal) toast('cup', SHOP.prize, T.goalDone, 5000); }, 2700); }
 const elderPay = () => 3 + 2 * W.w;
 
 // Drawing one frame
@@ -228,7 +228,7 @@ function detail() {
 }
 // The arrow shows the way home with a full backpack, to a surprise, to the last snow, and at the end to the grown-up fox and the boat.
 let snowGoal = null, snowAt = -9;
-const last = () => ISLES.length - 1, partPrice = () => PARTS[S.boat]?.[1], ready = () => S.open > S.isle || S.isle < last() && S.coins >= partPrice();
+const last = () => ISLES.length - 1, partPrice = () => partCost(S.boat), ready = () => S.open > S.isle || S.isle < last() && S.coins >= partPrice();
 const d2 = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, t);
 function pointAt() {
   if (gift) return [gift.x, gift.z]; if (guest) return [guest.x, guest.z];
@@ -276,18 +276,19 @@ function save() { store.set(kid().key, state()); }
 // Brings a save from an earlier version to the present one. The first game had four big islands: each became the first of three.
 // What was learned, found and bought stays; an unfinished island starts again; coins are worth five times more now.
 function upgrade(s, age = 7) {
-  if (s?.v === 2) { if (!s.lay) { s.lay = 2; for (const o of [s, ...s.saves]) if (o?.snow || o && !o.won) o.redo = 1; } if (s.lay < 3) { s.lay = 3; smaller(s.isle ? s.saves[0] : s); } return s; } if (s?.v !== 1) return {}; s = { ...s };
+  if (s?.v === 2) { if (!s.lay) { s.lay = 2; for (const o of [s, ...s.saves]) if (o?.snow || o && !o.won) o.redo = 1; } if (s.lay < 4) { s.lay = 4; anew(s.isle ? s.saves[0] : s); } return s; } if (s?.v !== 1) return {}; s = { ...s };
   if (s.work === undefined && s.jobs !== undefined && !s.saves) { s.work = s.jobs; s.open = s.won; }
   if (!s.closet) { s.closet = ['scarf', 'hat', 'cape', 'pumpkin', 'helmet'].slice(0, s.look || 0); s.wear = {}; s.closet.forEach(k => { s.wear[WEAR[k][0]] = k; }); s.tut = s.jobs ? 9 : 0; }
-  const n = { v: 2, lay: 3 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk', 'focus', 'goal', 'owed']) if (s[k] !== undefined) n[k] = s[k];
+  const n = { v: 2, lay: 4 }; for (const k of ['met', 'finds', 'closet', 'wear', 'boots', 'jobs', 'puzzles', 'caught', 'tut', 'zoom', 'own', 'reward', 'limit', 'day', 'days', 'n', 'log', 'sk', 'focus', 'goal', 'owed']) if (s[k] !== undefined) n[k] = s[k];
   for (const k in n.sk || {}) if (!MAKE[k]) delete n.sk[k]; if (n.tut > 2) n.tut = 9; n.coins = Math.ceil((s.coins || 0) / 5); n.isle = (s.isle || 0) * 3; n.open = n.boat = Math.max(0, ...[s.open || 0, s.isle || 0]) * 3; n.saves = []; n.sets = [];
   const done = i => ({ ...freshIsle(), won: 1, got: ISLES[i * 3].loot.map((_, k) => k), found: Object.keys(ISLES[i * 3].sites), [ISLES[i * 3].build]: 1, pc: 100 });
   [0, 1, 2, 3].forEach(i => { const o = i === (s.isle || 0) ? s : s.saves?.[i]; if (!o) return; n.sets[i] = [Math.min(4, o.tool || 0), Math.min(4, o.pack || 0)]; if (o.won) { if (i === (s.isle || 0)) Object.assign(n, done(i)); else n.saves[i * 3] = done(i); } });
   [n.tool, n.pack] = n.sets[s.isle || 0] || [0, 0]; n.met = (n.met || []).filter(k => /^g\d$/.test(k) || isPet(k));
   const goals = (s.goals || []).filter(k => MAKE[k]); if (goals.length && goals.join() !== (OLD_GOALS[age] || OLD_GOALS[7])) n.plan = ISLES.map(w => w.spots.map((_, k) => goals[k % goals.length])); return n;
 }
-// Since 2.0 the first island is smaller: things lie in other places, and there are four parts. As many parts stay clear as there were.
-function smaller(o) {
+// The first island changed its size twice: smaller in 2.0, as big as the others since 2.3. Things lie in other places, and there are six parts now.
+// As many parts stay clear as there were, and a clear island stays clear with everything that was found.
+function anew(o) {
   if (!o) return; const w = ISLES[0]; if (o.won) { o.got = w.loot.map((_, k) => k); o.clean = w.spots.map((_, k) => k); }
   else { o.clean = w.spots.map((_, k) => k).slice(0, Math.min((o.clean || []).length, w.spots.length - 1)); o.got = []; o.snow = ''; o.redo = 1; } o.coin = []; o.x = o.z = null; o.decor ||= {};
 }
@@ -364,7 +365,7 @@ async function warmUp() {
   try { if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 9000))]); else renderer.compile(scene, camera); } catch { /* it is prepared while playing */ }
   requestAnimationFrame(t => {
     before = t; draw(.016); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); scene.remove(spare); document.querySelector('#fade .bar')?.remove();   // waits for the first picture
-    requestAnimationFrame(n => { before = n; frame(n); settled = n + 2500; LINK.running(); if (sail3.on) unveil(); else $('fade').classList.remove('on'); bringRest(); });
+    requestAnimationFrame(n => { before = n; frame(n); settled = n + 2500; LINK.running(); SHOP.start(); if (sail3.on) unveil(); else $('fade').classList.remove('on'); bringRest(); });
   });
 }
 function boot() {

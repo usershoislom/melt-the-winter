@@ -5,7 +5,7 @@ const MINI = .25, PLOTS = ISLES.map((w, i) => { const row = Math.floor(i / 3), c
 // Pip's own island with the house and the garden lies between the first four. It is a page of its own (home.html), open from the start.
 const HOME = ISLES.length, HOMEISLE = { wide: 22, shore: a => 19.6 + 1.5 * Math.sin(a * 2 + .6) + Math.sin(a * 3 + 2) }, isleAt = i => ISLES[i] || HOMEISLE; PLOTS.push([-16.5, -36.3]);
 const SEAX = 56, SEAZ = 70, SEACOLOR = [['#5fb6dc', '#ffffff'], ['#3fa3cf', '#ffe2b8'], ['#1fb9c4', '#fff3cf'], ['#5a52c4', '#d9ccff']].map(c => c.map(v => new Color(v)));
-const canLand = i => i === HOME || i === S.isle || i <= S.open && owned(i), stateOf = i => i === S.isle ? S : S.saves[i];
+const canLand = i => i === HOME ? SHOP.home : i === S.isle || i <= S.open && owned(i), stateOf = i => i === S.isle ? S : S.saves[i];
 // Percent of an island, for the maps.
 const isleDone = i => { const s = stateOf(i); return !s ? 0 : s.won ? 100 : i === S.isle ? Math.floor((1 - left()) * 100) : Math.min(99, s.pc || 0); };
 // How far a point of the sea is from the shore of an island; below zero is land.
@@ -76,7 +76,7 @@ function openSea(goal = -1, from = S.isle) {
 function closeSea() { sail3.on = false; if (!seaWorld) return; ocean.remove(seaWorld); seaWorld.traverse(o => { if (o.geometry && !o.geometry.keep && o.geometry !== ball && o.geometry !== bead && o.geometry !== flat && o.geometry !== arrow.geometry) o.geometry.dispose(); }); seaWorld = null; minis = []; $('app').classList.remove('atsea'); $('seaTags').innerHTML = ''; draw.w = 0; eyeSet = false; labels(); }
 // The name of an island, and under it what is known about it: stars, percent, or what the boat still needs.
 function isleTag(i) {
-  if (i === HOME) return `<div class="tag home" data-i="${i}">${icon('house')}<b>${T.homeIsle}</b></div>`;
+  if (i === HOME) return `<div class="tag home" data-i="${i}">${icon(SHOP.home ? 'house' : 'lock')}<b>${T.homeIsle}</b></div>`;
   const s = stateOf(i), open = canLand(i);
   return `<div class="tag${open ? '' : ' shut'}${s?.won ? ' done' : ''}" data-i="${i}"><b>${T.isles[i]}</b>${open ? s?.won ? starRow(i) : `<span class="pc"><i style="width:${isleDone(i)}%"></i><u>${isleDone(i)}%</u></span>` : `<span class="lockrow">${icon('lock')}${pic('boat.' + PARTS[i - 1][0], 'mini')}</span>`}</div>`;
 }
@@ -89,7 +89,7 @@ function landOn(i) { const o = sail3; if (o.land >= 0) return; o.land = i; o.lan
 function ashore() {
   const i = sail3.land; if (i === HOME) { save(); $('fade').classList.add('on'); setTimeout(() => { location.href = 'home.html'; }, calm ? 0 : 420); return; }
   if (i === S.isle) { $('fade').classList.add('on'); setTimeout(() => { closeSea(); boatLatch = true; $('fade').classList.remove('on'); }, calm ? 0 : 420); } else sail(i, true); }
-function shutTag(i) { const t = document.querySelector(`#seaTags [data-i="${i}"]`); if (t) shake(t); SOUND.play('wrong'); toast('boat.' + PARTS[S.boat][0], 0, T.parts[PARTS[S.boat][0]], 2200); }
+function shutTag(i) { const t = document.querySelector(`#seaTags [data-i="${i}"]`); if (t) shake(t); SOUND.play('wrong'); if (i !== HOME && PARTS[S.boat]) toast('boat.' + PARTS[S.boat][0], 0, T.parts[PARTS[S.boat][0]], 2200); }
 
 function stepSea(dt) {
   const o = sail3; o.t += dt; if (o.land >= 0) { o.landT += dt; if (o.landT > .9 && !o.done) { o.done = true; ashore(); } return; } o.done = false;
@@ -179,7 +179,7 @@ function storm(cv) {
 const heroMark = () => `<span class="foxmark">${pic('face.' + S.hero)}</span>`;
 function worldMap() {
   const sea3 = sail3.on, px = sea3 ? sail3.x : PLOTS[S.isle][0], pz = sea3 ? sail3.z : PLOTS[S.isle][1] - 1, won = ISLES.filter((_, i) => stateOf(i)?.won).length;
-  return `<div class="world" role="group" aria-label="${T.world}"><canvas id="worldCv"></canvas><canvas id="stormCv"></canvas>${ISLES.map((w, i) => { const open = canLand(i), here = i === S.isle, act = !open ? 'shutIsle' : here && !sea3 ? 'mapPage' : 'voyage'; return `<button style="left:${((PLOTS[i][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[i][1] + 68) / 1.36).toFixed(1)}%" class="spot" data-act="${act}" data-k="isle" data-i="${i}" aria-label="${T.names[i]}. ${open ? isleDone(i) + '%' : `${T.closed}: ${T.parts[PARTS[i - 1][0]]}`}">${isleTag(i)}</button>`; }).join('')}<button style="left:${((PLOTS[HOME][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[HOME][1] + 68) / 1.36).toFixed(1)}%" class="spot home${store.get(kid().key + '-home') ? '' : ' new'}" data-act="voyage" data-i="${HOME}" aria-label="${T.homeIsle}">${isleTag(HOME)}</button><i class="pinned" style="left:${((px + 56) / 1.12).toFixed(1)}%;top:${((pz + 68) / 1.36).toFixed(1)}%">${heroMark()}</i></div><p class="count worldcount">${icon('flag')}${won} / ${ISLES.length}</p>`;
+  return `<div class="world" role="group" aria-label="${T.world}"><canvas id="worldCv"></canvas><canvas id="stormCv"></canvas>${ISLES.map((w, i) => { const open = canLand(i), here = i === S.isle, act = !open ? 'shutIsle' : here && !sea3 ? 'mapPage' : 'voyage'; return `<button style="left:${((PLOTS[i][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[i][1] + 68) / 1.36).toFixed(1)}%" class="spot" data-act="${act}" data-k="isle" data-i="${i}" aria-label="${T.names[i]}. ${open ? isleDone(i) + '%' : `${T.closed}: ${T.parts[PARTS[i - 1][0]]}`}">${isleTag(i)}</button>`; }).join('')}${!SHOP.home ? '' : `<button style="left:${((PLOTS[HOME][0] + 56) / 1.12).toFixed(1)}%;top:${((PLOTS[HOME][1] + 68) / 1.36).toFixed(1)}%" class="spot home${store.get(kid().key + '-home') ? '' : ' new'}" data-act="voyage" data-i="${HOME}" aria-label="${T.homeIsle}">${isleTag(HOME)}</button>`}<i class="pinned" style="left:${((px + 56) / 1.12).toFixed(1)}%;top:${((pz + 68) / 1.36).toFixed(1)}%">${heroMark()}</i></div><p class="count worldcount">${icon('flag')}${won} / ${ISLES.length}</p>`;
 }
 // The small map on the left: this island, what is clear, and where Pip runs. It can be folded away.
 const MINIMAP = 232; let miniIndex = null, miniOf = -1, miniAt = -9, miniK = 1;

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No INTERNET permission: the whole game is inside the app, nothing can be sent, and the privacy policy and the Data safety form of Google Play
-     say so. When accounts open (game/link.js), put android.permission.INTERNET back and change the policy and the form first. -->
+<!-- INTERNET is for the shop (game/shop.js): which islands are offered, gift codes, and Google Play itself. Nothing about a child or a parent is sent,
+     and the privacy policy and the Data safety form of Google Play say so. When accounts open (game/link.js), change the policy and the form first. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

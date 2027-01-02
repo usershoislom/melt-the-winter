@@ -3,7 +3,7 @@
 Plain scripts, no build step. Open `index.html` from any web server or a WebView.
 
 - Works offline: no outside addresses, three.js 0.188 and the font are in this folder.
-- Load order: link.js, load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, text-help.js, text-privacy.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, offer.js, family.js, welcome.js, help.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
+- Load order: link.js, load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, text-help.js, text-privacy.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, shop.js, offer.js, family.js, welcome.js, help.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
 - How it gets to the child (since 1.9). `load.js` runs first and fetches only what the first picture needs: the figures of the child's world and hero; the bar under the snowflake shows how far it is. The rest comes one file after another while the child plays. `build.py` puts the code of each page into one file, packs everything with gzip by itself (some connections do not pack), gives files names that change with their contents (folder `f/`) and writes `load.js` into the page. `shell/web/sw.js` keeps what comes and, when the game says that nothing is needed at once any more, saves the rest for playing without the internet. A first visit needs about 0.6 MB, everything together is 3.5 MB (was 17 MB).
 - Figures are in packs, `models/*.bin`: `core` always, `world0` to `world3` what a world shows at once, `goods0` to `goods3` its better tools, animals and buildings, `heroes`, `extra` (shop, finds, helpers), `home`. `MODELS(name)` may be called at any time: a figure whose pack is still on its way is empty and fills in by itself. Pictures of figures wait for the pack. `MODELS.with([packs])` waits, `unveil()` in `game.js` keeps the loading sign until the world is there.
 - `three.global.js` holds only the parts of three.js that the game uses. After using something new of `THREE`: `cd libs && npm install && node build.mjs`. The same `npm install` lets `build.py` shorten the code; without it the build works too, a little bigger.
@@ -20,13 +20,15 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - Sound and vibration start after the first touch. Portrait and landscape both work; safe areas are handled in CSS.
 - Wrapper projects should copy these files, not edit them here.
 
-- What is free and what is sold: `offer.js`. `OFFER` holds the price, the currency, what one payment opens (`isle`, `world` or `all`) and which islands are free. `live: false` means no payment service is connected: nothing is charged, the window says so, and an island opens for free. To sell, set `live: true` and give `pay` a function that takes the numbers of the islands and returns a promise. The offer appears only when an island is clear and the next one is shut, and in the settings of the grown-ups once the first island is clear; the world map never shows a price. Bought islands are in `melt-family` (`owned`), for all children of the device. Islands that were open before 2.0 stay open.
-- The first island is small (`r: 23`, four parts) and its shop costs less (`CHEAP`, `deal()` in `isles.js`).
-- Every island has its own ground (`ground` in `isles.js`), far from the colour of the snow, leaves, sand or dust on it and from the islands next to it. `lay: 3` in a save marks the smaller first island (`smaller()` in `game.js`).
+- What is free and what is sold is set on the admin page («Магазин») and comes from the server: `shop.js` asks for it without saying who asks, at most once an hour, and keeps the last answer. `FIRST` in it (the same as in `server/supabase/functions/melt/shop.js`) counts until then. A lot is a run of islands; its product in Google Play is called after them (`isles_2`, `isles_4_5_6`). Only lots that hold the next closed island are offered, so nobody can jump ahead.
+- Where it is sold: `modes` for the Android app and for the site. `sell` (Google Play), `free` (all open), `test` (opens free, says that no money is taken), `app` (points to the app), `soon`. Payment: `android/…/Shop.java` tells `MeltShell.heard()` prices and purchases. `F.owned` holds gifts and islands reached before selling began, `F.play` what Google says was bought; a purchase that is missing on three days closes again.
+- The windows are in `offer.js`: a child sees the next island without a price, the price stands behind the grown-ups' gate. The world map never shows a price. Gift codes are typed in the settings of the grown-ups. Balance from the admin page: `deal()`, `partCost()`, `SHOP.prize`, speed and coins in `game.js`.
+- All islands are about the same size (`r` 31 and more); the first has six parts and the usual prices.
+- Every island has its own ground (`ground` in `isles.js`), far from the colour of the snow, leaves, sand or dust on it and from the islands next to it. `lay: 4` in a save marks the bigger first island (`anew()` in `game.js`).
 - Shut islands lie under the weather of their world, on the sea (`weather` in `sea.js`) and on the map (`storm`); a little of their ground shows through.
 
-- In the Android app `STORE` (`ui.js`) is true: it goes to Google Play free and without purchases, so every island is free, the buttons for testing are hidden and the name is Melt It.
-- The privacy policy is `text-privacy.js`, five languages. `family.js` shows it in the settings of the grown-ups, `build.py` makes the page `/privacy/` of the site from it. It says that nothing is collected, which is true only while `SERVER` in `link.js` is empty; `build.py` refuses to build otherwise.
+- In the Android app `STORE` (`ui.js`) is true: the name is Melt It, and what is sold follows `modes.android`. The buttons for testing are there only in the mode `test`.
+- The privacy policy is `text-privacy.js`, five languages. `family.js` shows it in the settings of the grown-ups, `build.py` makes the page `/privacy/` of the site from it. It tells of the shop, gift codes and Google Play, and that nothing about the family is sent, which is true only while `SERVER` in `link.js` is empty; `build.py` refuses to build otherwise.
 
 ## What the app wrappers rely on (keep when changing the game)
 
@@ -83,6 +85,7 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 
 - `node test/tasks.mjs` makes 30,000 tasks of all kinds and levels and checks every answer.
 - `node test/help.js` and `node test/admin.js` try the account, several devices and help from support with a local server, see `server/README.md`.
+- `node test/shop.js` tries selling, gifts, sales and old saves with a made-up Google Play; `node test/shop-admin.js` the page «Магазин», `node test/store.js` the built Android game.
 - `node test/family.js` goes through the setup of old families, codes, pause, time, goal and rewards.
 - `node test/play.js 0` plays an island to the end without drawing (0 to 11) and reports errors, foot sliding and leg stretch. `node test/sounds.js` checks turns, pitch and loudness.
 - `node test/home/story.js` plays the home island from the first tree to the second house, `node test/home/touch.js` uses real touches.

@@ -101,7 +101,7 @@ function guide() {
 
 // The shop: tools, helpers, clothes, things for the island. A purchase shows its price, and how close it is when coins are short.
 let shelf = 'gear';
-const price = k => PRICE[k]?.[S[k]], canBuy = k => price(k) !== undefined && S.coins >= price(k) && (!(k in SITES) || S.found.includes(k));
+const price = k => deal(PRICE[k]?.[S[k]]), canBuy = k => price(k) !== undefined && S.coins >= price(k) && (!(k in SITES) || S.found.includes(k));
 const button = (kind, k, cost, name, face = '') => { const ok = S.coins >= cost; return `<button class="price${ok ? '' : ' poor'}" style="--p:${Math.floor(S.coins / cost * 100)}%" data-act="${ok ? kind : 'short'}" data-k="${k}" aria-label="${T.buy}: ${name}, ${cost}">${face}${icon('coin')}<span>${cost}</span></button>`; };
 const pips = (lv, top) => `<div class="pips" role="img" aria-label="${lv} / ${top}">${Array.from({ length: top }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>`;
 const mateRow = (k, kind, list, look) => { const lv = S.mates[k][kind], cost = deal(list[lv]); return `<div class="up">${pips(lv, list.length)}${cost === undefined ? `<div class="price have on">${pic(look(lv), 'mini')}${icon('ok')}</div>` : button(kind === 'tool' ? 'mateTool' : 'matePack', k, cost, `${T.mates[k]}, ${T.tabs[kind]}`, pic(look(lv + 1), 'mini'))}</div>`; };
@@ -147,11 +147,11 @@ function winSheet() { const next = nextShut();
 }
 // At the pier: the boat, the part it needs, and the way out to sea. The next island opens when this one is clear and the part is bought.
 function harbour() {
-  const next = S.boat + 1, due = S.boat < last() && stateOf(S.boat)?.won, shut = due && !owned(next), part = due && !shut ? PARTS[S.boat] : null, can = S.open > 0; if (!due && !can) return;
+  const next = S.boat + 1, due = S.boat < last() && stateOf(S.boat)?.won, shut = due && !owned(next), part = due && !shut ? [PARTS[S.boat][0], partCost(S.boat)] : null, can = S.open > 0; if (!due && !can) return;
   sheet(`<div class="happy harbour">${pic('voyage.' + S.boat)}${part ? `<div class="card need">${pic('boat.' + part[0])}<b class="name">${T.parts[part[0]]}</b>${button('buyPart', part[0], part[1], T.parts[part[0]])}</div>` : ''}</div>${shut ? OFFERS.card(next) : ''}${part ? `<div class="way" role="img" aria-label="${T.sail(T.names[next])}">${pic('voyage.' + S.boat)}<b>+</b>${pic('boat.' + part[0])}${icon('arrow')}<span class="to">${pic('isle.' + next)}<small>${T.isles[next]}</small></span></div>` : ''}${part && S.coins < part[1] ? `<div class="way hint" role="img" aria-label="${T.wayOn}">${pic('elder')}${icon('arrow')}${icon('learn')}${icon('arrow')}${icon('coin')}</div>` : ''}${can ? `<button class="big" data-act="setSail">${icon('boat')}${T.sailOut}${icon('world')}</button>` : ''}`);
   $('sheet').setAttribute('aria-label', T.harbour);
 }
-function buyPart() { const [k, cost] = PARTS[S.boat]; pay(cost); S.boat++; S.open = Math.max(S.open, S.boat); dressBoat(); boat.pop = 1; close(); view = { x: BOATX - 1, z: boatZ, t: 2.2 }; toast('boat.' + k, 0, T.parts[k], 2400); burst(BOATX, boatZ, [C.sun, C.red, C.white, C.blue], 50, 2); SOUND.play('win'); delete shots['voyage.' + S.boat]; hud(); save(); setTimeout(() => { if ($('veil').hidden && boatLatch) harbour(); }, 2300); }
+function buyPart() { const [k] = PARTS[S.boat]; pay(partCost(S.boat)); S.boat++; S.open = Math.max(S.open, S.boat); SHOP.keep(S.boat); dressBoat(); boat.pop = 1; close(); view = { x: BOATX - 1, z: boatZ, t: 2.2 }; toast('boat.' + k, 0, T.parts[k], 2400); burst(BOATX, boatZ, [C.sun, C.red, C.white, C.blue], 50, 2); SOUND.play('win'); delete shots['voyage.' + S.boat]; hud(); save(); setTimeout(() => { if ($('veil').hidden && boatLatch) harbour(); }, 2300); }
 // The map: what is clear, where Pip is, and question marks where something is still hidden.
 let mapView = 'world';
 function map(which = mapView) {

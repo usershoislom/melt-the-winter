@@ -12,7 +12,7 @@ export const FIRST = {
 };
 // sell: for money through Google Play; free: everything is open; test: opens with one tap, nothing is paid; app: only in the app; soon: closed for now.
 export const MODES = { android: ['sell', 'free', 'soon'], web: ['test', 'free', 'app', 'soon'] };
-const TUNE = { coins: [50, 300], cost: [50, 200], parts: [50, 200], speed: [70, 150], prize: [0, 100] }, DAY = 864e5;
+const TUNE = { coins: [50, 300], cost: [50, 200], parts: [50, 200], speed: [70, 150], prize: [5, 100] }, DAY = 864e5;
 
 export function shop({ sql, env, now, stop, text, brake, who, log, say }) {
   const google = play(env), bad = what => stop(400, what), list = v => Array.isArray(v) && v.length && v.every((x, n) => Number.isInteger(x) && x >= 0 && x < ISLES && (!n || x === v[n - 1] + 1)), cents = v => Number.isInteger(v) && v >= 50 && v <= 20000;

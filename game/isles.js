@@ -51,7 +51,7 @@ const FORMS = {
 // The islands of a world: r size in metres, form its outline, n parts, build the building, then the colours of the start and of the end.
 // ground: the colour that comes out from under the snow, the leaves, the sand or the dust. No two islands share it, and it never looks like what lies on top.
 const PLACES = [
-  { r: 23, form: 'bean', n: 4, build: 'house', sky: ['#bcd3e6', '#7fd3f7'], sea: ['#a3c6da', '#1fb4cf'], warm: ['#e8f0ff', '#fff0cf'], ground: '#74c648', low: '#8cc8f2', high: '#fdfeff' },
+  { r: 31, form: 'bean', n: 6, build: 'house', sky: ['#bcd3e6', '#7fd3f7'], sea: ['#a3c6da', '#1fb4cf'], warm: ['#e8f0ff', '#fff0cf'], ground: '#74c648', low: '#8cc8f2', high: '#fdfeff' },
   { r: 31, form: 'heart', n: 6, build: 'mill', sky: ['#d9cdea', '#ffc9b0'], sea: ['#b3b7dc', '#3fa9d6'], warm: ['#ffe6f0', '#ffe3bd'], ground: '#f08fb0', low: '#b9aef0', high: '#fff6fb' },
   { r: 35, form: 'clover', n: 7, build: 'light', pond: 1, sky: ['#a9c6e8', '#8fe0e6'], sea: ['#8fb4d8', '#19a6b8'], warm: ['#dfeaff', '#fff3d6'], ground: '#2fb3a6', low: '#7fd0e6', high: '#f4ffff' },
   { r: 33, form: 'leaf', n: 6, build: 'mill', pond: 1, sky: ['#e3cba6', '#93d6f5'], sea: ['#9dbcae', '#2aa5c8'], warm: ['#ffe3bd', '#fff0cf'], ground: '#9486e6' },
@@ -69,8 +69,6 @@ const SIGNS = [['sun', '#f5a11c'], ['apple', '#e8503f'], ['fish', '#2f93d8'], ['
 const CAMP = { x: 0, z: 7 }, FACTOR = [1, 1.4, 1.9, 2.5], step5 = n => Math.max(5, Math.round(n / 5) * 5);
 // What Pip needs for the boat before the next island: one part for every crossing.
 const PARTS = [['oars', 25], ['sail', 60], ['wheel', 85], ['lamp', 110], ['flags', 135], ['roof', 160], ['anchor', 190], ['scope', 220], ['rockets', 260], ['radar', 300], ['wings', 350]];
-// The first island is free: it is smaller, and everything in its shop costs less, so that it is finished soon.
-const CHEAP = .6, deal = n => n === undefined || S.isle ? n : Math.max(5, Math.round(n * CHEAP / 5) * 5);
 const shadeOf = (c, k) => '#' + new Color(c).lerp(new Color(k < 0 ? '#000000' : '#ffffff'), Math.abs(k)).getHexString();
 const ISLES = PLACES.map((p, id) => {
   const w = Math.floor(id / 3), world = WORLDS[w], f = FACTOR[w], seed = 7 + id * 14, r = rnd01(seed), t1 = r() * 6.28, t2 = r() * 6.28, m1 = 2 + id % 3, m2 = 4 + id % 2, far = (x, z, q, d) => Math.hypot(x - q[0], z - q[1]) > d;
@@ -89,7 +87,6 @@ const ISLES = PLACES.map((p, id) => {
   put('chest', 6, 10); put(world.pets[id % 3 * 2], 9, 15); const many = Math.round(p.r / 4.4); for (let i = 0; i < many; i++) { put('chest', 9); if (i === 1) put(world.pets[id % 3 * 2 + 1], p.r * .5); if (i % 2) put('pile', 9); if (i % 3 === 2) put('heat', 9); }
   return {
     ...world, ...p, grass: [p.ground, shadeOf(p.ground, -.07), shadeOf(p.ground, .1)], beds: world.beds.map(b => b[0] === 'grass' ? ['grass', shadeOf(p.ground, id === 0 ? -.12 : -.05), b[2]] : b), w, id, seed, shore, wide: size * wide, hill, spots, sites, pond, loot, pay: [5, 7, 9, 12, 15].map(v => Math.round(v * f)),
-    price: id ? { tool: [10, 45, 110, 200].map((v, i) => i || w ? step5(v * f) : v), pack: [15, 40, 95, 180].map(v => step5(v * f)), boots: [30, 90, 190], magnet: [40, 110, 210], [p.build]: [step5((45 + id % 3 * 15) * f)] }
-      : { tool: [10, 25, 60, 120], pack: [10, 25, 55, 110], boots: [20, 55, 115], magnet: [25, 65, 125], [p.build]: [25] }
+    price: { tool: [10, 45, 110, 200].map((v, i) => i || w ? step5(v * f) : v), pack: [15, 40, 95, 180].map(v => step5(v * f)), boots: [30, 90, 190], magnet: [40, 110, 210], [p.build]: [step5((45 + id % 3 * 15) * f)] }
   };
 });

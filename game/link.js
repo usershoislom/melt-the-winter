@@ -113,7 +113,7 @@ const LINK = (() => {
     const F = live?.F || family(); let why = '', before = null, h = null;
     try {
       if (!Object.hasOwn(DO, x.op) || !F?.kids) throw Error('unknown'); let k = x.child ? F.kids.find(k => k.id === x.child) : null; if (x.child && !k) { if (x.op !== 'restore' || F.kids.length > 5) throw Error('no child'); k = { id: x.child, name: '', photo: '', age: x.age || 7, key: x.child > 1 ? `melt-1-${x.child}` : 'melt-1' }; F.kids.push(k); }
-      const s = k ? live?.S && live.id === k.id ? live.S : get(k.key) || { v: 2, lay: 3 } : null; before = s && strip(JSON.parse(JSON.stringify(s))); h = k && get(k.key + '-home'); DO[x.op](s, F, x.args || {}, x); if (x.op === 'restore' && x.home) set(k.key + '-home', x.home);
+      const s = k ? live?.S && live.id === k.id ? live.S : get(k.key) || { v: 2, lay: 4 } : null; before = s && strip(JSON.parse(JSON.stringify(s))); h = k && get(k.key + '-home'); DO[x.op](s, F, x.args || {}, x); if (x.op === 'restore' && x.home) set(k.key + '-home', x.home);
       if (k && !set(k.key, s) || !set(FAM, F)) throw Error('no room');
     } catch (e) { why = e.message; }
     todo = todo.filter(t => t !== x); L.did = [...(L.did || []), x.id].slice(-60); (L.done ||= []).push({ id: x.id, ok: why ? 0 : 1, why, ...(before?.v && !why ? { before, home: h } : {}) }); keep(); mark('repair', x.op); soon(2); return !why;

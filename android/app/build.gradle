@@ -12,8 +12,8 @@ android {
         applicationId = 'com.meltwinter.game'
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = '2.2'
+        versionCode = 12
+        versionName = '2.3'
     }
     buildFeatures { buildConfig = true }
     signingConfigs { if (keysFile.exists()) release { storeFile = rootProject.file(keys.file); storePassword = keys.password; keyAlias = keys.alias; keyPassword = keys.password } }
@@ -24,4 +24,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 
-dependencies { implementation 'androidx.webkit:webkit:1.14.0' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'com.android.billingclient:billing:9.2.1'   // islands sold through Google Play: Shop.java
+}

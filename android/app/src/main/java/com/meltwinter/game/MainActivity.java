@@ -34,7 +34,11 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONException;
 
 /** Shows the game from the app's own files, full screen. The page address never changes, so progress stays. */
 public class MainActivity extends Activity {
@@ -43,12 +47,14 @@ public class MainActivity extends Activity {
     private FrameLayout frame;
     private WebView web;
     private Phone phone;
+    private Shop shop;
     private ValueCallback<Uri[]> photo;
     private byte[] picture;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         phone = new Phone();
+        shop = new Shop(this, answer -> { if (web != null) web.evaluateJavascript("window.MeltShell&&MeltShell.heard&&MeltShell.heard(" + answer + ")", null); });
         frame = new FrameLayout(this);
         frame.setBackgroundColor(getColor(R.color.snow));
         setContentView(frame);
@@ -139,17 +145,17 @@ public class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { back(); }
     @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) fullScreen(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); shop.again(); }
     @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); }
-    @Override protected void onDestroy() { if (web != null) { frame.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
+    @Override protected void onDestroy() { shop.close(); if (web != null) { frame.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
 
     /** Tells the page whether a picture was kept: ok, no or error. */
     private void tell(String text) {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.MeltShell&&MeltShell.kept&&MeltShell.kept('" + text + "')", null); });
     }
 
-    /** What the page may ask of the phone: a copy of the progress, a picture for the gallery. */
+    /** What the page may ask of the phone: a copy of the progress, a picture for the gallery, and what Google Play sells. */
     private class Phone {
         private final AtomicFile file = new AtomicFile(new File(getFilesDir(), "progress.json"));
         volatile String insets = "0,0,0,0";
@@ -176,6 +182,16 @@ public class MainActivity extends Activity {
                 tell("ok");
             } catch (IOException | RuntimeException e) { Log.e("Melt", "picture", e); if (at != null) getContentResolver().delete(at, null, null); tell("error"); }
         }
+
+        /** The products whose prices the page wants to know, as a JSON list. Google's answer goes to MeltShell.heard(). */
+        @JavascriptInterface public void shop(String json) {
+            List<String> ids = new ArrayList<>();
+            try { JSONArray a = new JSONArray(json); for (int i = 0; i < a.length() && i < 60; i++) ids.add(a.getString(i)); } catch (JSONException e) { Log.e("Melt", "shop", e); return; }
+            runOnUiThread(() -> shop.ask(ids));
+        }
+
+        /** Opens the payment window of Google Play for one product. */
+        @JavascriptInterface public void buy(String id) { runOnUiThread(() -> shop.buy(id)); }
 
         @JavascriptInterface public String insets() { return insets; }
 
