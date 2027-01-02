@@ -31,7 +31,7 @@ export function server({ sql, env, now = () => Date.now() }) {
   // The address of a visitor is never kept: only a mark that changes every day.
   const who = async q => (await sha((q.headers.get('x-forwarded-for') || '').split(',')[0].trim() + new Date(now()).toISOString().slice(0, 10) + (env.SALT || ''))).slice(0, 16);
 
-  const store = shop({ sql, env, now, stop, text, brake, who, log, say });
+  const store = shop({ sql, env, now, stop, text, log, say });
 
   async function config() { const c = { collect: true, every: EVERY, notice: null }; for (const r of await sql`select k, v from melt.config`) c[r.k] = r.v; return c; }
 

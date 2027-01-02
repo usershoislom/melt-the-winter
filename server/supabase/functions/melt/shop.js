@@ -5,6 +5,7 @@ import { ISLES, isSku, play, sku } from './play.js';
 import { random, sha } from './tools.js';
 
 // The same as in game/shop.js, which the game uses until it has heard from the server.
+const WRONG = 300;   // so many wrong gift codes in an hour are worth a message
 export const FIRST = {
   free: [0], home: true, modes: { android: 'sell', web: 'test' },
   lots: [{ isles: [1], usd: 399 }, { isles: [2], usd: 399 }, { isles: [3, 4, 5], usd: 599 }, { isles: [6, 7, 8], usd: 599 }, { isles: [9, 10, 11], usd: 599 }],
@@ -14,7 +15,7 @@ export const FIRST = {
 export const MODES = { android: ['sell', 'free', 'soon'], web: ['test', 'free', 'app', 'soon'] };
 const TUNE = { coins: [50, 300], cost: [50, 200], parts: [50, 200], speed: [70, 150], prize: [5, 100] }, DAY = 864e5;
 
-export function shop({ sql, env, now, stop, text, brake, who, log, say }) {
+export function shop({ sql, env, now, stop, text, log, say }) {
   const google = play(env), bad = what => stop(400, what), list = v => Array.isArray(v) && v.length && v.every((x, n) => Number.isInteger(x) && x >= 0 && x < ISLES && (!n || x === v[n - 1] + 1)), cents = v => Number.isInteger(v) && v >= 50 && v <= 20000;
   const date = v => { const t = typeof v === 'string' ? Date.parse(v) : NaN; if (!Number.isFinite(t)) bad('date'); return new Date(t).toISOString(); };
   // What a gift opens: the next closed islands, these islands, or everything.
@@ -59,13 +60,17 @@ export function shop({ sql, env, now, stop, text, brake, who, log, say }) {
   const game = {
     async shop() { return view(await current()); },
     // mark: a random word the game makes for this one code. If the answer gets lost on the way, the same word gets it again and does not use the code up twice.
-    async gift(b, q) {
-      await brake('gift ' + await who(q), 20, 3600); const c = plain(b.code), mark = text(b.mark, 60); if (c.length !== 8 || mark.length < 16) stop(404, 'code'); const m = await sha(mark);
-      return sql.begin(async tx => {
-        const [g] = await tx`select *, id::int from melt.gift where code = ${c} for update`; if (!g) stop(404, 'code'); const [again] = await tx`select 1 from melt.gift_use where gift = ${g.id} and mark = ${m}`;
+    // Nothing about the visitor is kept, not even a mark of the address: 32^8 codes are too many to try. Many wrong ones in an hour are only told to us.
+    async gift(b) {
+      const c = plain(b.code), mark = text(b.mark, 60); if (c.length !== 8 || mark.length < 16) stop(404, 'code'); const m = await sha(mark);
+      const r = await sql.begin(async tx => {
+        const [g] = await tx`select *, id::int from melt.gift where code = ${c} for update`; if (!g) return null; const [again] = await tx`select 1 from melt.gift_use where gift = ${g.id} and mark = ${m}`;
         if (!again) { if (g.off || g.till && Date.parse(g.till) < now()) stop(410, 'over'); const [{ n }] = await tx`select count(*)::int n from melt.gift_use where gift = ${g.id}`; if (n >= g.uses) stop(410, 'used'); await tx`insert into melt.gift_use (gift, mark) values (${g.id}, ${m})`; }
         return { id: 'c' + g.id, ...g.what };
       });
+      if (r) return r;
+      const [w] = await sql`insert into melt.brake as b (k, n, till) values ('wrong gifts', 1, now() + interval '1 hour') on conflict (k) do update set n = case when b.till < now() then 1 else b.n + 1 end, till = case when b.till < now() then excluded.till else b.till end returning n`;
+      if (w.n === WRONG) await say(`Подарочные коды: ${WRONG} неверных за час. Похоже, кто-то подбирает коды. Подобрать их почти невозможно, делать ничего не нужно.`); stop(404, 'code');
     }
   };
 
