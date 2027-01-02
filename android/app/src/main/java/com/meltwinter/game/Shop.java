@@ -41,6 +41,8 @@ class Shop {
     private final List<Runnable> waiting = new ArrayList<>();
     private List<String> wanted = new ArrayList<>();
     private boolean joining;
+    /** Why Google Play gave no prices, as its own number. */
+    private int trouble;
 
     /** tell gets a JSON object for MeltShell.heard() in the page. */
     Shop(Activity activity, Consumer<String> tell) {
@@ -66,7 +68,8 @@ class Shop {
             List<QueryProductDetailsParams.Product> list = new ArrayList<>();
             for (String id : ids) list.add(QueryProductDetailsParams.Product.newBuilder().setProductId(id).setProductType(ProductType.INAPP).build());
             google.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (result, found) -> main.post(() -> {
-                boolean ok = result.getResponseCode() == BillingResponseCode.OK;
+                trouble = result.getResponseCode();
+                boolean ok = trouble == BillingResponseCode.OK;
                 if (ok) { goods.clear(); for (ProductDetails d : found.getProductDetailsList()) goods.put(d.getProductId(), d); } else Log.w("Melt", "prices: " + result);
                 owned(ok);
             }));
@@ -77,11 +80,11 @@ class Shop {
         joined(() -> {
             ProductDetails d = goods.get(id);
             ProductDetails.OneTimePurchaseOfferDetails offer = d == null ? null : d.getOneTimePurchaseOfferDetails();
-            if (offer == null || !google.isReady() || activity.isFinishing()) { bought("fail"); return; }
+            if (offer == null || !google.isReady() || activity.isFinishing()) { bought("fail", google.isReady() ? BillingResponseCode.ITEM_UNAVAILABLE : trouble); return; }
             BillingFlowParams.ProductDetailsParams.Builder one = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d);
             if (offer.getOfferToken() != null) one.setOfferToken(offer.getOfferToken());
             BillingResult r = google.launchBillingFlow(activity, BillingFlowParams.newBuilder().setProductDetailsParamsList(Collections.singletonList(one.build())).build());
-            if (r.getResponseCode() != BillingResponseCode.OK) { Log.w("Melt", "payment: " + r); bought(state(r.getResponseCode())); }
+            if (r.getResponseCode() != BillingResponseCode.OK) { Log.w("Melt", "payment: " + r); bought(state(r.getResponseCode()), r.getResponseCode()); }
         });
     }
 
@@ -91,10 +94,10 @@ class Shop {
 
     /** The payment window has closed, or a payment that waited has come through. */
     private void paid(BillingResult result, List<Purchase> list) {
-        if (result.getResponseCode() != BillingResponseCode.OK || list == null) { bought(state(result.getResponseCode())); if (!wanted.isEmpty()) ask(wanted); return; }
+        if (result.getResponseCode() != BillingResponseCode.OK || list == null) { bought(state(result.getResponseCode()), result.getResponseCode()); if (!wanted.isEmpty()) ask(wanted); return; }
         boolean done = false;
         for (Purchase p : list) if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) { done = true; thank(p); }
-        bought(done ? "ok" : "pending");
+        bought(done ? "ok" : "pending", 0);
         owned(true);
     }
 
@@ -128,11 +131,11 @@ class Shop {
                 sums.put(e.getKey(), offer.getPriceAmountMicros());
                 money = offer.getPriceCurrencyCode();
             }
-            tell.accept(new JSONObject().put("kind", "shop").put("ok", ok).put("known", known).put("prices", prices).put("sums", sums).put("money", money).put("owned", new JSONArray(have)).put("pending", new JSONArray(pending)).toString());
+            tell.accept(new JSONObject().put("kind", "shop").put("ok", ok).put("known", known).put("code", ok ? 0 : trouble).put("prices", prices).put("sums", sums).put("money", money).put("owned", new JSONArray(have)).put("pending", new JSONArray(pending)).toString());
         } catch (JSONException e) { Log.e("Melt", "shop", e); }
     }
 
-    private void bought(String state) { tell.accept("{\"kind\":\"buy\",\"state\":\"" + state + "\"}"); }
+    private void bought(String state, int code) { tell.accept("{\"kind\":\"buy\",\"state\":\"" + state + "\",\"code\":" + code + "}"); }
 
     /** Runs the step once Google Play has answered, also when it answered that it is not there: the step looks at isReady(). */
     private void joined(Runnable step) {
@@ -141,8 +144,8 @@ class Shop {
         if (joining) return;
         joining = true;
         google.startConnection(new BillingClientStateListener() {
-            @Override public void onBillingSetupFinished(BillingResult r) { main.post(() -> { if (r.getResponseCode() != BillingResponseCode.OK) Log.w("Melt", "Google Play: " + r); go(); }); }
-            @Override public void onBillingServiceDisconnected() { main.post(Shop.this::go); }
+            @Override public void onBillingSetupFinished(BillingResult r) { main.post(() -> { trouble = r.getResponseCode(); if (trouble != BillingResponseCode.OK) Log.w("Melt", "Google Play: " + r); go(); }); }
+            @Override public void onBillingServiceDisconnected() { main.post(() -> { trouble = BillingResponseCode.SERVICE_DISCONNECTED; go(); }); }
         });
     }
 

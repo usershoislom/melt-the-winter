@@ -188,6 +188,10 @@ create table if not exists melt.gift (
   code text not null unique, what jsonb not null, uses int not null default 1, till timestamptz, note text not null default '', by text not null, at timestamptz not null default now(), off boolean not null default false
 );
 create table if not exists melt.gift_use (gift bigint not null references melt.gift on delete cascade, mark text not null, at timestamptz not null default now(), primary key (gift, mark));
+-- How the purchases go: sums of a day for every step, set, error and version of the app. No row stands for a person.
+create table if not exists melt.step (
+  d date not null, s text not null, k text not null default '', c int not null default 0, ver text not null, n int not null, last timestamptz not null default now(), primary key (d, s, k, c, ver)
+);
 
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname = 'melt' loop execute format('alter table melt.%I enable row level security', t); end loop;
