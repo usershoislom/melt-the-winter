@@ -1,3 +1,5 @@
 / /index.html 200
 /admin/ /admin/index.html 200
 /admin /admin/ 301
+/privacy/ /privacy/index.html 200
+/privacy /privacy/ 301
