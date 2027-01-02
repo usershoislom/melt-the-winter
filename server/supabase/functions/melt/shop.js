@@ -8,7 +8,7 @@ import { random, sha } from './tools.js';
 const WRONG = 300;   // so many wrong gift codes in an hour are worth a message
 export const FIRST = {
   free: [0], home: true, modes: { android: 'sell', web: 'test' },
-  lots: [{ isles: [1], usd: 399 }, { isles: [2], usd: 399 }, { isles: [3, 4, 5], usd: 599 }, { isles: [6, 7, 8], usd: 599 }, { isles: [9, 10, 11], usd: 599 }],
+  lots: [{ isles: [1, 2], usd: 399 }, { isles: [3, 4, 5], usd: 599 }, { isles: [6, 7, 8], usd: 599 }, { isles: [9, 10, 11], usd: 599 }, { isles: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], usd: 1699 }],
   gift: null, news: null, need: '', tune: { coins: 100, cost: 100, parts: 100, speed: 100, prize: 20 }
 };
 // sell: for money through Google Play; free: everything is open; test: opens with one tap, nothing is paid; app: only in the app; soon: closed for now.

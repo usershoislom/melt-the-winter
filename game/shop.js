@@ -4,7 +4,7 @@
 const SHOPS = 'https://tlxootbyewbpyrwrjohd.supabase.co/functions/v1/melt';   // empty: the game never asks
 const SHOP = (() => {
   // The same as FIRST in server/…/melt/shop.js.
-  const FIRST = { id: 0, free: [0], home: true, modes: { android: 'sell', web: 'test' }, lots: [{ isles: [1], usd: 399 }, { isles: [2], usd: 399 }, { isles: [3, 4, 5], usd: 599 }, { isles: [6, 7, 8], usd: 599 }, { isles: [9, 10, 11], usd: 599 }], gift: null, news: null, need: '', tune: { coins: 100, cost: 100, parts: 100, speed: 100, prize: 20 } };
+  const FIRST = { id: 0, free: [0], home: true, modes: { android: 'sell', web: 'test' }, lots: [{ isles: [1, 2], usd: 399 }, { isles: [3, 4, 5], usd: 599 }, { isles: [6, 7, 8], usd: 599 }, { isles: [9, 10, 11], usd: 599 }, { isles: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], usd: 1699 }], gift: null, news: null, need: '', tune: { coins: 100, cost: 100, parts: 100, speed: 100, prize: 20 } };
   const BOX = 'melt-shop', place = STORE ? 'android' : 'web', all = () => ISLES.map((_, i) => i), sku = isles => 'isles_' + isles.map(i => i + 1).join('_'), islesOf = id => /^isles(_\d+)+$/.test(id) ? id.split('_').slice(1).map(n => n - 1).filter(i => ISLES[i]) : [];
   let box = null, v = FIRST, play = null, asking = null;
   // Whatever comes from outside is looked through: only known things, only in their limits.
@@ -23,9 +23,17 @@ const SHOP = (() => {
   // Google answers through the app. What was bought is kept for the days without the internet; a purchase that was given back closes its islands
   // only after it was missing on three days, because another account on the phone may look the same.
   const native = window.MeltNative, sells = () => place === 'android' && typeof native?.shop === 'function';
+  // What is on sale. On Android the sets and prices from the admin page, each of them only if Google Play has it too. The site has no prices: there the next island opens by itself.
+  const goods = () => place === 'web' ? all().slice(1).map(i => ({ isles: [i], usd: 0 })) : v.lots.filter(l => !sells() || play?.prices?.[sku(l.isles)]);
+  // In millionths, as Google counts, in the money of the buyer's country; 0 is not known.
+  const sum = l => sells() ? play?.sums?.[sku(l.isles)] || 0 : l.usd * 1e4, money = n => new Intl.NumberFormat({ pt: 'pt-BR' }[S.lang] || S.lang, { style: 'currency', currency: sells() ? play.money : 'USD' }).format(n / 1e6);
+  // The same closed islands bought with the other sets, the cheapest way. Infinity: there is no other way.
+  function apart(l) { const shut = l.isles.filter(i => !has(i)), end = shut.at(-1), rest = goods().filter(x => x !== l && sum(x) && x.isles.every(i => has(i) || shut.includes(i))), from = i => { while (i <= end && has(i)) i++; return i > end ? 0 : Math.min(Infinity, ...rest.filter(x => x.isles.includes(i)).map(x => sum(x) + from(x.isles.at(-1) + 1))); }; return from(l.isles[0]); }
+  // What can be bought when island i is the next closed one: never anything that leaves it out, and a set with islands the family has only if it is still the cheaper way.
+  const lots = i => goods().filter(l => l.isles.includes(i) && (!l.isles.some(has) || apart(l) > sum(l))).sort((a, b) => a.isles.length - b.isles.length);
   function heard(o) {
     if (o.kind === 'shop') {
-      play = { ok: !!o.ok, prices: o.prices || {}, waits: o.pending || [] }; if (!o.known) return OFFERS.heard();
+      play = { ok: !!o.ok, prices: o.prices || {}, sums: o.sums || {}, money: o.money, waits: o.pending || [] }; if (!o.known) return OFFERS.heard();
       const now = [...new Set((o.owned || []).flatMap(islesOf))], lost = (F.play || []).filter(i => !now.includes(i)), day = dayKey(); if (!lost.length) F.miss = null; else if (F.miss?.d !== day) F.miss = { d: day, n: (F.miss?.n || 0) + 1 }; const fresh = now.filter(i => !has(i)); F.play = lost.length && F.miss.n >= 3 ? now : [...new Set([...(F.play || []), ...now])]; saveF(); OFFERS.heard(fresh);
     } else if (o.kind === 'buy') OFFERS.bought(o.state);
   }
@@ -38,9 +46,11 @@ const SHOP = (() => {
     keep(i) { if (!has(i)) { F.owned = [...F.owned, i]; saveF(); } },
     ask(age = 36e5) { if (sells() && (age < 36e5 || !play?.ok)) native.shop(JSON.stringify(v.lots.map(l => sku(l.isles)))); if (!may() || asking || box && Date.now() - box.at < age && box.at <= Date.now()) return asking || Promise.resolve(); return asking = post('shop', {}).then(r => { const c = clean(r); if (!c) return; const old = JSON.stringify(v); box = { at: Date.now(), v: c }; v = c; store.set(BOX, box); if (old !== JSON.stringify(c)) { if (sells()) native.shop(JSON.stringify(v.lots.map(l => sku(l.isles)))); shown = {}; hud(); } party(); }).catch(() => {}).finally(() => { asking = null; }); },
     start() { party(); this.ask(); },
-    // What can be bought when island i is the next closed one: never anything that leaves it out, and no set with an island the family has, if there is another way.
-    lots(i) { const list = v.lots.filter(l => l.isles.includes(i)), pure = list.filter(l => !l.isles.some(has)); return (pure.length ? pure : list).filter(l => !sells() || play?.prices?.[sku(l.isles)]).sort((a, b) => a.isles.length - b.isles.length); },
-    price: l => sells() ? play?.prices?.[sku(l.isles)] || '' : new Intl.NumberFormat({ pt: 'pt-BR' }[S.lang] || S.lang, { style: 'currency', currency: 'USD' }).format(l.usd / 100),
+    lots, sku: l => sku(l.isles), price: l => sum(l) ? money(sum(l)) : play?.prices?.[sku(l.isles)] || '',
+    // How much a set saves against buying the same islands with the smaller ones, counted from what this family really still needs.
+    saves(l) { const a = apart(l), s = sum(l), part = s && a < Infinity ? Math.round((a - s) / a * 100) : 0; return part > 0 ? { was: money(a), part } : null; },
+    // All sets in the order of the islands: what is open already, what can be bought now, and what comes later. What has no sense any more is left out.
+    shelf() { const i = all().findIndex(n => !has(n)), now = lots(i); return goods().map(l => ({ l, state: l.isles.every(has) ? 'own' : now.includes(l) ? 'buy' : l.isles.includes(i) ? '' : 'later' })).filter(x => x.state).sort((a, b) => a.l.isles.at(-1) - b.l.isles.at(-1) || a.l.isles.length - b.l.isles.length); },
     waits: i => !!play?.waits.some(id => islesOf(id).includes(i)), buy: l => native.buy(sku(l.isles)), give,
     // A gift code. The word belongs to this code on this device: if the answer gets lost, the next try brings the same gift and not a second one.
     async code(text) {

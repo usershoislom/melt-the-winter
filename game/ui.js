@@ -76,11 +76,12 @@ function hud() {
   set('fill', fill, v => { $('ring').setAttribute('stroke-dasharray', `${v} 101`); $('packNum').textContent = v + '%'; $('pack').classList.toggle('full', stuffed); $('pack').setAttribute('aria-label', T.packed(v)); });
   const pk = S.pack ? `pack.${W.w}.${S.pack}` : 'pack.0'; set('pack', pk, v => { if (!shots[v]) shoot([v]); if (shots[v]) $('packPic').src = shots[v]; });
   set('new', S.tut >= 3 && Object.keys(PRICE).some(canBuy), v => $('shopBtn').classList.toggle('new', v));
+  set('isles', S.tut >= 3 && OFFERS.some, v => { $('islesBtn').hidden = !v; });
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
 }
 function labels() {
   const t = TEXT[S.lang]; const f = FAMILY[S.lang], s = NAMES[S.lang]; T = { ...t, ...(STORE ? { title: 'Melt It' } : {}), ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = S.lang; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
-  for (const [id, i, name, cap] of [['pauseBtn', 'pause', T.pause, T.pause], ['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
+  for (const [id, i, name, cap] of [['pauseBtn', 'pause', T.pause, T.pause], ['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['islesBtn', 'boat', OFFERS.cap, OFFERS.cap], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
   $('miniMap').setAttribute('aria-label', T.map); drawMini.open = undefined;
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }
