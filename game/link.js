@@ -102,6 +102,16 @@ const LINK = (() => {
     care: (s, F, a) => { s[a.k] = a.n; }, ownTasks: s => { s.focus = []; s.plan = []; },
     open: (s, F, a) => { s.open = Math.max(s.open || 0, a.i); s.boat = Math.max(s.boat || 0, a.i); DO.isles(s, F, { list: Array.from({ length: a.i + 1 }, (_, i) => i) }); },
     gear: (s, F, a) => { s[a.k] = a.lv; }, again: s => { for (const k of ISLE) delete s[k]; },
+    // Chosen islands start anew. What was bought, learned and earned stays, and so does the way to them.
+    wipe: (s, F, a) => { s.saves = [...(s.saves || [])]; for (const i of a.list) if (i === (s.isle || 0)) DO.again(s); else if (s.saves[i]) s.saves[i] = null; },
+    // Chosen islands as they were in an earlier save (x.state); all the rest stays as it is. The first island had another size before lay 4: upgrade() sees to it when the game opens again.
+    bring: (s, F, a, x) => {
+      const old = x.state; if (!old?.v) throw Error('no save'); for (const i of a.list) {
+        const from = i === (old.isle || 0) ? old : old.saves?.[i]; if (!from) continue; DO.wipe(s, F, { list: [i] }); const o = {}; for (const k of ISLE) if (from[k] !== undefined) o[k] = from[k];
+        if (i === (s.isle || 0)) Object.assign(s, o); else { while (s.saves.length < i) s.saves.push(null); s.saves[i] = { ...o, pc: o.won ? 100 : Math.min(99, from.pc ?? Math.round((o.clean || []).length / ISLES[i].spots.length * 100)) }; }
+        if ((old.open || 0) >= i) { s.open = Math.max(s.open || 0, i); s.boat = Math.max(s.boat || 0, i); } if (!i && old.lay < s.lay) s.lay = old.lay;
+      }
+    },
     restore: (s, F, a, x) => { const mine = {}; for (const k of [...PRIVATE, 'limit', 'goal', 'day']) if (s[k] !== undefined) mine[k] = s[k]; for (const k in s) delete s[k]; Object.assign(s, x.state, mine); },
     isles: (s, F, a) => { F.owned = [...new Set([...(F.owned || []), ...a.list])].sort((p, q) => p - q); },
     codes: (s, F) => { for (const k of F.kids) { k.code = ''; k.miss = k.till = 0; } F.pin = ''; F.miss = F.till = 0; F.sum = {}; },
