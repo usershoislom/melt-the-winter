@@ -19,25 +19,23 @@ DATABASE_URL=postgres://... node ../test/admin.js    # админка (Playwrigh
 ```
 
 ## Запуск на Supabase
-1. **Проект.** Регион ближе к игрокам (США). Выполнить `schema.sql` в SQL Editor, после каждого изменения ещё раз.
-2. **Функция** `melt` из папки `supabase/functions/melt`, без проверки JWT (`verify_jwt = false`: у игры свой ключ).
-3. **Секреты функции** (Edge Functions, Secrets). В чат и в репозиторий их не присылать.
+Развёрнуто 2 января 2027: проект `melt-the-winter` (`tlxootbyewbpyrwrjohd`, us-east-1), сервер `https://tlxootbyewbpyrwrjohd.supabase.co/functions/v1/melt`. Приём данных выключен (`melt.config`, `collect` = `false`), включается в настройках админки.
+
+- **База.** После изменения `schema.sql` выполнить его ещё раз: все команды можно повторять.
+- **Функция** `melt`, без проверки JWT (у игры свой ключ). В Supabase лежит одна строка, которая берёт `index.ts` из этого репозитория по номеру коммита: `import 'https://raw.githubusercontent.com/usershoislom/melt-the-winter/<коммит>/server/supabase/functions/melt/index.ts';`. Чтобы обновить сервер: отправить коммит, вписать его номер, развернуть функцию снова. Номер обязателен, ветку вместо него не писать.
+- **Часы.** Задание Cron `melt-health` раз в 5 минут открывает `.../melt/health`: уходит почта, раз в день удаляется старое.
+- **Секреты функции** (Edge Functions, Secrets). В чат и в репозиторий их не присылать. Адреса сайта и админки записаны в `index.ts`, секрет с именем `SITE`, `ADMIN` или `ORIGINS` их заменяет.
 
 | Имя | Что это |
 |---|---|
-| `SITE` | `https://usershoislom.github.io/melt-the-winter`, сюда ведут письма |
-| `ADMIN` | `https://usershoislom.github.io/melt-the-winter/admin/`, сюда ведут сигналы |
-| `ORIGINS` | `https://usershoislom.github.io,https://appassets.androidplatform.net` (сайт и приложение Android) |
-| `SALT` | любые 30 случайных знаков |
 | `SETUP_KEY` | от 16 случайных знаков, нужен один раз для первого входа, потом удалить |
 | `TELEGRAM_TOKEN` | от @BotFather, команда `/newbot` |
 | `TELEGRAM_CHAT` | ваш номер чата: написать боту, затем открыть `https://api.telegram.org/bot<токен>/getUpdates` и взять `chat.id` |
 | `RESEND_KEY` | ключ почты resend.com, там же подтверждается свой домен |
 | `MAIL_FROM` | например `Melt the Winter <help@ваш-домен>` |
 
-4. **Раз в минуту** отправлять то, что не ушло: в Supabase включить Cron и добавить `GET` на `.../functions/v1/melt/health`; он же не даёт бесплатному проекту уснуть. Письма и сигналы уходят и без этого, при каждом обращении игры или админки.
-5. Вписать в `game/link.js` адрес `https://<проект>.supabase.co/functions/v1/melt`, в `shell/web/owner.js` имя, адрес, телефон и почту владельца. Без них `build.py` не соберёт игру: закон требует показать их родителям.
-6. `python3 build.py`, проверки, публикация. Открыть `/admin/#setup`, ввести `SETUP_KEY`, придумать логин и пароль, отсканировать код в приложении для кодов. После этого удалить `SETUP_KEY`.
+- **Первый вход.** Открыть `/admin/#setup`, ввести `SETUP_KEY`, придумать логин и пароль, отсканировать код в приложении для кодов. После этого удалить `SETUP_KEY`.
+- **Игра.** Вписать в `game/link.js` адрес сервера, в `shell/web/owner.js` имя, адрес, телефон и почту владельца. Без них `build.py` не соберёт игру: закон требует показать их родителям. Затем `python3 build.py`, проверки, публикация.
 
 Перед настоящими семьями: платный план Supabase ($25 в месяц), потому что у бесплатного нет резервных копий.
 

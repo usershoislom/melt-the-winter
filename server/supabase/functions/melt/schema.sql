@@ -143,6 +143,11 @@ create table if not exists melt.outbox (
 );
 create index if not exists outbox_due on melt.outbox (due) where sent_at is null;
 create table if not exists melt.brake (k text primary key, n int not null, till timestamptz not null);
+create index if not exists note_family on melt.note (family);
+create index if not exists ticket_family on melt.ticket (family);
+create index if not exists token_family on melt.token (family);
+create index if not exists outbox_family on melt.outbox (family);
+create index if not exists session_staff on melt.session (staff);
 
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname = 'melt' loop execute format('alter table melt.%I enable row level security', t); end loop;
