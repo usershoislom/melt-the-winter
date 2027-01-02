@@ -1,4 +1,5 @@
 """Puts the game from game/ into the web version and the two app projects. Run: python build.py
+python build.py --moved makes the web version for the old address: the same game with a window that takes the progress to the new one.
 
 game/ is the source and opens as it is. The built game holds the same in few files: the code of a page in one file packed with gzip,
 figures and sounds in packs, names that change with the contents (folder f/), and the way in (game/load.js) written into the page.
@@ -18,6 +19,8 @@ SERVER = re.search(r"const SERVER = '([^']*)'", (GAME / 'link.js').read_text('ut
 HOST = re.match(r'https://[\w.-]+', SERVER)
 DESK = re.search(r"const SERVER = '([^']*)'", (ROOT / 'admin/address.js').read_text('utf-8'))[1]   # the same one for the admin page, which is there before the game asks anybody
 ASK = f" connect-src 'self' data: blob: {HOST[0]};" if HOST else ''
+# The address of the game, and the one it had until January 2027. Saves belong to an address: move.html and moved.js carry them over.
+SITE, OLD = 'https://playmeltit.com/', 'https://usershoislom.github.io'
 # The page may load and ask only its own files, and the support server when there is one: nothing of the family can be sent anywhere else,
 # whatever gets into the page.
 GUARD = '''<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none';''' + ASK + ''' frame-src 'none'; base-uri 'none'; form-action 'none'">
@@ -134,6 +137,13 @@ def main():
     if SERVER:
         for n in ('help.html', 'help-page.js', 'help-text.js', 'owner.js'):
             (WEB / n).write_text((SHELL / 'web' / n).read_text('utf-8').replace('%SERVER%', HOST[0] if n == 'help.html' else SERVER), 'utf-8', newline='\n')
+    if '--moved' in sys.argv:
+        (WEB / 'moved.js').write_text((SHELL / 'web/moved.js').read_text('utf-8').replace('%TO%', SITE), 'utf-8', newline='\n')
+        for n in PAGES:
+            (WEB / n).write_text((WEB / n).read_text('utf-8').replace('</head>', '<script src="moved.js"></script>\n</head>', 1), 'utf-8', newline='\n')
+    else:
+        shutil.copyfile(SHELL / 'web/move.html', WEB / 'move.html')
+        (WEB / 'move.js').write_text((SHELL / 'web/move.js').read_text('utf-8').replace('%FROM%', OLD), 'utf-8', newline='\n')
     print(f'Built version {version}: web/, Android and iOS ({len(files)} game files in {len(out)}, {sum(map(len, out.values())) / 1e6:.1f} MB{"" if esbuild() else ", code not shrunk"})')
 
 
