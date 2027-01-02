@@ -48,6 +48,7 @@ export function inspect(s) {
 
 // The repairs. Each says who is meant (one child or the whole family) and which arguments are allowed; the game carries them out (game/link.js).
 const num = (a, b) => v => Number.isInteger(v) && v >= a && v <= b;
+const list = v => Array.isArray(v) && v.length > 0 && v.length <= ISLES && v.every(num(0, ISLES - 1));
 export const OPS = {
   coins: { who: 'child', args: { n: v => v && num(-20000, 20000)(v) } },
   open: { who: 'child', args: { i: num(0, ISLES - 1) } },
@@ -56,10 +57,24 @@ export const OPS = {
   minutes: { who: 'child', args: { n: num(1, 240) } },
   care: { who: 'child', args: { k: v => ['limit', 'goal'].includes(v), n: num(0, 300) } },
   ownTasks: { who: 'child', args: {} },
-  restore: { who: 'child', args: { snap: num(1, 2 ** 53) } },
-  isles: { who: 'family', args: { list: v => Array.isArray(v) && v.length > 0 && v.length <= ISLES && v.every(num(0, ISLES - 1)) } },
+  restore: { who: 'child', args: { snap: num(1, 2 ** 53) }, snap: true },   // snap: an earlier save goes along
+  wipe: { who: 'child', args: { list } },
+  bring: { who: 'child', args: { snap: num(1, 2 ** 53), list }, snap: true },
+  isles: { who: 'family', args: { list } },
   codes: { who: 'family', args: {}, here: true },   // here: what it changes is kept on each device by itself
   picture: { who: 'family', args: {}, here: true },
   refresh: { who: 'family', args: {}, here: true }
 };
 export function okFix(op, args = {}) { const o = Object.hasOwn(OPS, op) && OPS[op]; if (!o || typeof args !== 'object' || !args) return false; const k = Object.keys(o.args); return Object.keys(args).length === k.length && k.every(n => n in args && o.args[n](args[n])) && (!o.more || o.more(args)); }
+
+// A made-up family has no game that would carry a repair out, so the server does it, to see the result in the admin page at once.
+// The same steps as DO in game/link.js. Answers with nothing for the repairs that need a real device.
+const ISLE = ['fill', 'by', 'house', 'mill', 'light', 'found', 'got', 'coin', 'decor', 'heat', 'time', 'work', 'won', 'half', 'snow', 'x', 'z', 'clean', 'redo', 'last'];
+const HERE = {
+  coins: (s, a) => { s.coins = Math.max(0, Math.round((+s.coins || 0) + a.n)); }, care: (s, a) => { s[a.k] = a.n; }, ownTasks: s => { s.focus = []; s.plan = []; }, gear: (s, a) => { s[a.k] = a.lv; },
+  again: s => HERE.wipe(s, { list: [s.isle || 0] }),
+  wipe: (s, a) => { s.saves = [...(s.saves || [])]; for (const i of a.list) if (i === (s.isle || 0)) for (const k of ISLE) delete s[k]; else if (s.saves[i]) s.saves[i] = null; },
+  bring: (s, a, old) => { for (const i of a.list) { const from = i === (old.isle || 0) ? old : old.saves?.[i]; if (!from) continue; HERE.wipe(s, { list: [i] }); const o = Object.fromEntries(ISLE.filter(k => from[k] !== undefined).map(k => [k, from[k]])); if (i === (s.isle || 0)) Object.assign(s, o); else { while (s.saves.length < i) s.saves.push(null); s.saves[i] = { ...o, pc: o.won ? 100 : from.pc || 0 }; } if ((old.open || 0) >= i) { s.open = Math.max(s.open || 0, i); s.boat = Math.max(s.boat || 0, i); } } },
+  restore: (s, a, old) => { const mine = Object.fromEntries(['limit', 'goal', 'day'].filter(k => s[k] !== undefined).map(k => [k, s[k]])); for (const k in s) delete s[k]; Object.assign(s, structuredClone(old), mine); }
+};
+export function mendHere(op, state, args, old) { if (!Object.hasOwn(HERE, op)) return null; const s = structuredClone(state); HERE[op](s, args, old); return s; }

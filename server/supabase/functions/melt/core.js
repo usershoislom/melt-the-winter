@@ -1,7 +1,7 @@
 // The support server. handle(request) answers the game and the admin page; it knows nothing about where it runs:
 // index.ts starts it on Supabase, local.mjs on a computer. sql is the "postgres" package, env the settings (see README.md).
 import { b64, checkPass, familyCode, hashPass, newKey, newOtp, otpStep, random, sha, sixDigits } from './tools.js';
-import { changes, cleanHome, cleanState, dropped, further, inspect, okFix, OPS, wonIsles } from './saves.js';
+import { changes, cleanHome, cleanState, dropped, further, inspect, mendHere, okFix, OPS, wonIsles } from './saves.js';
 import { LANGS, mail } from './mail.js';
 import { pretend, unpretend } from './pretend.js';
 import { shop } from './shop.js';
@@ -178,7 +178,7 @@ export function server({ sql, env, now = () => Date.now() }) {
   }
   async function waiting(f, c) {
     const fixes = await sql`select id, child, op, args from melt.fix where family = ${f.id} and state = 'wait' and (device is null or device = ${f.dev}) order by id limit 20`, out = [];
-    for (const x of fixes) { const o = { id: Number(x.id), child: x.child, op: x.op, args: x.args }; if (x.op === 'restore') { const [s] = await sql`select s.state, s.home, c.age from melt.snap s join melt.child c on c.family = s.family and c.id = s.child where s.id = ${x.args.snap} and s.family = ${f.id} and s.child = ${x.child}`; if (!s) { await sql`update melt.fix set state = 'failed', why = 'no snap', done_at = now() where id = ${x.id}`; continue; } Object.assign(o, s); } out.push(o); }
+    for (const x of fixes) { const o = { id: Number(x.id), child: x.child, op: x.op, args: x.args }; if (OPS[x.op]?.snap) { const [s] = await sql`select s.state, s.home, c.age from melt.snap s join melt.child c on c.family = s.family and c.id = s.child where s.id = ${x.args.snap} and s.family = ${f.id} and s.child = ${x.child}`; if (!s) { await sql`update melt.fix set state = 'failed', why = 'no snap', done_at = now() where id = ${x.id}`; continue; } Object.assign(o, s); } out.push(o); }
     const [{ n }] = await sql`select count(*)::int n from melt.letter l join melt.ticket t on t.id = l.ticket where t.family = ${f.id} and l.from_us and l.read_at is null`, [{ open }] = await sql`select count(*)::int as open from melt.ticket where family = ${f.id} and status = 'open'`;
     return { fixes: out, letters: n, notice: c.notice?.[f.lang] || c.notice?.en || '', next: open ? Math.min(60, c.every) : c.every };
   }
@@ -260,9 +260,11 @@ export function server({ sql, env, now = () => Date.now() }) {
     tags: [2, async (me, b) => { const f = await family(b.code), tags = [...new Set((Array.isArray(b.tags) ? b.tags : []).map(t => text(t, 30)).filter(Boolean))].slice(0, 10); await sql`update melt.family set tags = ${tags} where id = ${f.id}`; return {}; }],
     fix: [2, async (me, b) => {
       const f = await family(b.code), o = OPS[b.op], reason = text(b.reason, 300, true); if (f.consent !== 'yes') stop(400, 'consent'); if (!okFix(b.op, b.args)) stop(400, 'fix'); if (b.op === 'coins' && me.role !== 'owner' && Math.abs(b.args.n) > 500) stop(403, 'role');
-      let child = null; if (o.who === 'child') { child = whole(b.child); const [c] = await sql`select id from melt.child where family = ${f.id} and id = ${child}`; if (!c) stop(404, 'child'); } if (b.op === 'restore') { const [s] = await sql`select id from melt.snap where id = ${b.args.snap} and family = ${f.id} and child = ${child}`; if (!s) stop(404, 'snap'); await sql`update melt.child set gone_at = null, rev = rev + 1, dev = null where family = ${f.id} and id = ${child} and gone_at is not null`; }
+      let child = null; if (o.who === 'child') { child = whole(b.child); const [c] = await sql`select id from melt.child where family = ${f.id} and id = ${child}`; if (!c) stop(404, 'child'); } let old = null; if (o.snap) { const [s] = await sql`select state from melt.snap where id = ${b.args.snap} and family = ${f.id} and child = ${child}`; if (!s) stop(404, 'snap'); old = s.state; } if (b.op === 'restore') { await sql`update melt.child set gone_at = null, rev = rev + 1, dev = null where family = ${f.id} and id = ${child} and gone_at is not null`; }
       let dev = null; if (o.here && b.device) { dev = whole(b.device); const [x] = await sql`select id from melt.device where id = ${dev} and family = ${f.id}`; if (!x) stop(404, 'device'); }
-      const id = await command(sql, me, f, child, b.op, b.args, reason, '', dev); await log(me.login, 'fix', f.code, { op: b.op, args: b.args, child, reason, fix: id }); return { id };
+      const id = await command(sql, me, f, child, b.op, b.args, reason, '', dev); await log(me.login, 'fix', f.code, { op: b.op, args: b.args, child, reason, fix: id });
+      if (f.made_up && child) await sql.begin(async tx => { const [c] = await tx`select * from melt.child where family = ${f.id} and id = ${child} for update`, s = mendHere(b.op, c.state, b.args, old); if (!s) return; await fixDone(tx, f, { id, ok: 1, before: c.state, home: c.home }); await tx`update melt.child set state = ${tx.json(s)}, rev = rev + 1, at = now() where family = ${f.id} and id = ${child}`; });
+      return { id, done: (await sql`select state from melt.fix where id = ${id}`)[0].state === 'done' };
     }],
     unfix: [2, async (me, b) => { const [x] = await sql`update melt.fix x set state = 'off', done_at = now() from melt.family f where x.id = ${whole(b.id)} and x.state = 'wait' and f.id = x.family returning f.code, x.op`; if (!x) stop(409, 'late'); await log(me.login, 'unfix', x.code, { fix: b.id, op: x.op }); return {}; }],
     erase: [3, async (me, b) => { const f = await family(b.code); if (text(b.sure, 20).toUpperCase() !== f.code) stop(400, 'sure'); await erase(f, me.login); return {}; }],
