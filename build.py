@@ -79,7 +79,7 @@ def shrink(text, kind='js'):
 
 def bundle(pages):
     """What the pages load, as few small files. Returns {name in out folder: bytes} and the pages without their lists of scripts."""
-    out, table = {}, {}
+    out, table, spare = {}, {}, []
 
     def add(key, data):
         """A file whose name carries a mark of its contents: once on the device, it never has to be fetched again."""
@@ -92,7 +92,12 @@ def bundle(pages):
     for p in sorted([*GAME.glob('models/*.bin'), *GAME.glob('sounds/*.bin'), *GAME.glob('light/*.bin')]):
         add(p.relative_to(GAME).as_posix(), p.read_bytes())
     add('gunzip.js', (GAME / 'gunzip.js').read_bytes())
+    # A language and the letters only some languages need come, and are kept for playing offline, only where they are used.
+    for p in sorted(GAME.glob('lang/*.json')):
+        if p.stem != 'en':
+            spare.append(add(p.relative_to(GAME).as_posix(), code(json.dumps(json.loads(p.read_text('utf-8')), ensure_ascii=False, separators=(',', ':')))))
     css = re.sub(r'url\((fonts/[^)]+)\)', lambda m: f'url({add(m[1], (GAME / m[1]).read_bytes())})', (GAME / 'font.css').read_text('utf-8'))
+    spare += [n for n in out if n.endswith('.woff2') and not re.match(r'f/(latin|cyrillic)-', n)]
     done = {}
     for page, html in pages.items():
         scripts = [n for n in re.findall(r'<script src="([^"]+)"></script>\n', html) if n not in ('three.global.js', 'load.js', 'link.js')]
@@ -109,7 +114,7 @@ def bundle(pages):
     for page, (html, key) in done.items():
         melt = {'version': version, 'ver': VER, 'home': page == 'home.html', 'code': ['three.bin', key], 'files': {k: v for k, v in table.items() if k not in own or k == key}}
         done[page] = html, melt, f'<style>{css.strip()}</style>\n', start
-    return out, done, version
+    return out, done, version, spare
 
 
 def lay(target, out, pages, head, keep=None):
@@ -140,11 +145,11 @@ def privacy():
 
 def main():
     files, pages = game_files()
-    out, pages, version = bundle(pages)
+    out, pages, version, spare = bundle(pages)
     lay(ANDROID, out, pages, GUARD)
     lay(IOS, out, pages, '')
     extra = [SHELL / 'web/manifest.webmanifest', *sorted((SHELL / 'icons').glob('icon-*.png'))]
-    lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n], 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png'], 'pages': ['./', 'home.html']})
+    lay(WEB, out, pages, WEB_HEAD, {'version': version, 'files': [n for n in out if 'gunzip' not in n and n not in spare], 'spare': spare, 'more': ['manifest.webmanifest', 'icon-48.png', 'icon-192.png'], 'pages': ['./', 'home.html']})
     for p in [*extra, SHELL / 'web/sw.js']:
         shutil.copyfile(p, WEB / p.name)
     # The admin page is laid beside the game, and is of no use without signing in. The page for parents comes when the game has a server.

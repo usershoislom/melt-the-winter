@@ -300,7 +300,7 @@ function begin(anew) {
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 // Only from the main game, where the child came in by the own code.
 const allowed = () => { try { return !(F.kids.length > 1 || kid.code) || sessionStorage.getItem('melt-in') === String(kid.id); } catch { return true; } };
-if (!renderer || !MAIN || !allowed()) { location.replace('index.html'); } else NET.ready.then(() => MODELS.with(NET.packs)).then(() => {
+if (!renderer || !MAIN || !allowed()) { location.replace('index.html'); } else Promise.all([NET.ready, SPEAK.start()]).then(() => MODELS.with(NET.packs)).then(() => {
   load(); fox.become(MAIN.hero); dress(fox, MAIN.wear || {}, MAIN.boots || 0); ['oars', 'sail', 'wheel', 'lamp', 'flags', 'roof', 'anchor', 'scope', 'rockets', 'radar', 'wings'].slice(0, MAIN.boat || 0).forEach(k => boat.add(model('boat.' + k))); begin(); lighten(); controls(); document.querySelector('#fade .bar')?.remove(); $('fade').classList.remove('on'); setInterval(save, 15000); requestAnimationFrame(frame);
   const sounds = SOUND.packs(); NET.later([...sounds.slice(0, 2), () => MODELS.with(['extra']), ...sounds.slice(2)]);
 });

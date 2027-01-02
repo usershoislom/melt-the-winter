@@ -37,15 +37,20 @@ const NET = (() => {
   const pack = p => `models/${p}.bin`;
   // Islands whose light is baked (BAKED in light.js) bring it along.
   const lights = home || ![0].includes(isle) ? [] : [`light/${isle}.bin`];
-  first = [...built.code, ...packs.map(pack), ...lights];
+  // A language that is not part of the code is a pack of its own (lang.js).
+  const words = F?.lang && !/^(en|es|fr|pt|ru)$/.test(F.lang) ? [`lang/${F.lang}.json`] : [];
+  first = [...built.code, ...packs.map(pack), ...lights, ...words];
   const parsed = new Promise(r => { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', r); else r(); });
   const code = (async () => { const texts = built.code.map(get); for (const f of built.code) { const b = await texts[built.code.indexOf(f)]; await parsed; await script(0, new TextDecoder().decode(b) + `\n//# sourceURL=${f}`); drop(f); } })();
   first.forEach(get);
   // Letters: only the alphabet of the chosen language comes, and the game does not wait long for it.
-  const letters = Promise.race([Promise.all(['400', '700'].map(w => document.fonts?.load(`${w} 20px "Balsamiq Sans"`, F?.lang === 'ru' ? 'Пр1' : 'Ab1'))).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+  const letters = Promise.race([(words.length ? get(words[0]).then(b => JSON.parse(new TextDecoder().decode(b)).letters + ' 1') : Promise.resolve(F?.lang === 'ru' ? 'Пр1' : 'Ab1'))
+    .then(abc => Promise.all(['400', '700'].map(w => document.fonts?.load(`${w} 20px "Balsamiq Sans"`, abc)))).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
   const ready = Promise.all([letters, ...packs.map(p => get(pack(p))), ...lights.map(get)]);
   // ---- afterwards, one file after another, so that playing never waits for it ----
   const quiet = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1000 }) : setTimeout(r, 300)));
-  async function later(list) { for (const f of list) { await quiet(); await (typeof f === 'function' ? f() : get(f)); } await quiet(); if (built.keep) window.MeltShell?.offline?.(built.keep); }
-  return { get, drop, ready, code, packs, pack, later };
+  async function later(list) { for (const f of list) { await quiet(); await (typeof f === 'function' ? f() : get(f)); } await quiet(); if (!built.keep) return;
+    // Of the languages and their letters only what this device uses is kept (built.keep.spare lists them all).
+    const used = performance.getEntriesByType('resource').map(e => e.name); window.MeltShell?.offline?.({ ...built.keep, files: [...built.keep.files, ...(built.keep.spare || []).filter(n => used.some(u => u.endsWith('/' + n)))] }); }
+  return { lang: F?.lang, get, drop, ready, code, packs, pack, later };
 })();

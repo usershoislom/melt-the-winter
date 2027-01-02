@@ -40,7 +40,7 @@ const SHOP = (() => {
     start() { party(); this.ask(); },
     // What can be bought when island i is the next closed one: never anything that leaves it out, and no set with an island the family has, if there is another way.
     lots(i) { const list = v.lots.filter(l => l.isles.includes(i)), pure = list.filter(l => !l.isles.some(has)); return (pure.length ? pure : list).filter(l => !sells() || play?.prices?.[sku(l.isles)]).sort((a, b) => a.isles.length - b.isles.length); },
-    price: l => sells() ? play?.prices?.[sku(l.isles)] || '' : new Intl.NumberFormat({ pt: 'pt-BR' }[S.lang] || S.lang, { style: 'currency', currency: 'USD' }).format(l.usd / 100),
+    price: l => sells() ? play?.prices?.[sku(l.isles)] || '' : SPEAK.money(l.usd / 100, S.lang),
     waits: i => !!play?.waits.some(id => islesOf(id).includes(i)), buy: l => native.buy(sku(l.isles)), give,
     // A gift code. The word belongs to this code on this device: if the answer gets lost, the next try brings the same gift and not a second one.
     async code(text) {

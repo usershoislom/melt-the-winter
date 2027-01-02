@@ -370,7 +370,7 @@ async function warmUp() {
 }
 function boot() {
   const old = store.get(FIRSTKEY); loadFamily(old?.v ? old : null); 
-  if (!renderer) { S = fresh(); S.lang = F.lang; T = { ...TEXT[F.lang], ...TEXT[F.lang].on[0], ...FAMILY[F.lang] }; $('fade').classList.remove('on'); sheet(`<p>${T.noGl}</p>`, '', true); return; }
+  if (!renderer) { S = fresh(); S.lang = F.lang; const l = SPEAK.has(F.lang) ? F.lang : 'en'; T = { ...TEXT[l], ...TEXT[l].on[0], ...FAMILY[l] }; $('fade').classList.remove('on'); sheet(`<p>${T.noGl}</p>`, '', true); return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; lighten(); SOUND.set(F.sound, F.sounds, F.vol);
   begin(upgrade(store.get(kid().key), kid().age)); controls(); saveF(); PHOTO.place(() => [scene, sun]);
   // Back from the home island: the boat is at sea beside it.
@@ -386,4 +386,4 @@ function bringRest() {
   NET.later([sounds[0], () => MODELS.with([packs[0]]), ...sounds.slice(1), ...packs.slice(1).map(p => () => MODELS.with([p]))]);
 }
 // The page shows the loading sign (load.js) until the figures for the first picture are there.
-Promise.all([NET.ready, LINK.ready]).then(() => MODELS.with(NET.packs)).then(() => requestAnimationFrame(() => setTimeout(boot, 0)));
+Promise.all([NET.ready, LINK.ready, SPEAK.start()]).then(() => MODELS.with(NET.packs)).then(() => requestAnimationFrame(() => setTimeout(boot, 0)));

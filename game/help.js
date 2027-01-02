@@ -10,7 +10,7 @@ const HELP = (() => {
   const field = (id, label, v, more = '') => `<label for="${id}">${label}</label><input id="${id}" value="${esc(v)}" autocomplete="off" ${more}>`;
   const MAILBOX = 'type="email" inputmode="email" maxlength="200" autocapitalize="none" spellcheck="false" enterkeyhint="done"';
   const facts = () => `<ul class="where facts"><li>${icon('ok')}<span><b>${T.hSend}:</b> ${T.hSendList}</span></li><li>${icon('lock')}<span><b>${T.hNever}:</b> ${T.hNeverList}</span></li></ul><p class="small">${T.hUse}${window.MeltShell?.place === 'web' ? ` <a href="help.html#${S.lang}" target="_blank" rel="noopener">${T.hPolicy}</a>` : ''}</p>`;
-  const time = t => new Date(t).toLocaleDateString(S.lang === 'pt' ? 'pt-BR' : S.lang, { day: 'numeric', month: 'short' });
+  const time = t => SPEAK.date(new Date(t), S.lang, 'short');
 
   // The question itself. Both answers are of the same size, "no" is always in sight, and nothing is chosen beforehand.
   const typed = () => `<h3>${T.hSent}</h3><p>${T.hSentNote}</p>${field('hDigits', T.hDigits, digitsIn, 'inputmode="numeric" autocomplete="one-time-code" maxlength="7" enterkeyhint="done"')}${told()}${btn('hGo', T.hGo, 'big')}${btn('hAgain', T.hAgain)}${btn('hStop', T.hStop)}`;

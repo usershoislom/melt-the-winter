@@ -6,7 +6,7 @@ const PHOTO = (() => {
     fr: { photo: 'Photo', again: 'Encore', keep: 'Garder', kept: 'Photo enregistrée', fail: 'La photo n’est pas enregistrée' }, pt: { photo: 'Foto', again: 'De novo', keep: 'Salvar', kept: 'Foto salva', fail: 'A foto não foi salva' },
     ru: { photo: 'Фото', again: 'Ещё раз', keep: 'Сохранить', kept: 'Фото сохранено', fail: 'Фото не сохранилось' }
   };
-  const t = () => TEXTS[F?.lang] || TEXTS.en, W = 1080, H = 1080, lens = new THREE.PerspectiveCamera(38, W / H, .1, 160), up = new THREE.Vector3(), to = new THREE.Vector3();
+  const t = () => SPEAK.of('C', TEXTS, F?.lang), W = 1080, H = 1080, lens = new THREE.PerspectiveCamera(38, W / H, .1, 160), up = new THREE.Vector3(), to = new THREE.Vector3();
   // arms [x, z] left and right, jump, head to the side, where the camera stands, how near.
   const POSES = [
     { arms: [[-.3, -2.05], [-.3, 2.05]], jump: .75, side: -.35, near: 5 }, { arms: [[-.2, -.6], [-.3, 2.1]], jump: 0, head: .18, side: .3, near: 4.2 }, { arms: [[-.1, -1.5], [-.1, 1.5]], jump: .35, head: -.12, side: 0, near: 4.8 },

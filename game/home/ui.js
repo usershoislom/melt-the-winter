@@ -63,6 +63,6 @@ function hud() {
   set('in', inside ? 1 : 0, () => { $('things').hidden = !inside; });
 }
 function labels() {
-  T = TEXT[F.lang] || TEXT.en; document.documentElement.lang = F.lang === 'pt' ? 'pt-BR' : F.lang; document.title = T.title; shown = {}; $('things').innerHTML = `${icon('sofa')}<span>${T.furnish}</span>`; $('menuBtn').innerHTML = icon(F.tests ? 'wrench' : F.sound ? 'loud' : 'quiet'); $('menuBtn').setAttribute('aria-label', F.tests ? T.menu : T.sound); $('pauseBtn').innerHTML = icon('pause'); $('pauseBtn').setAttribute('aria-label', { ru: 'Пауза', es: 'Pausa', pt: 'Pausa' }[F.lang] || 'Pause'); $('photoBtn').innerHTML = icon('camera'); $('photoBtn').setAttribute('aria-label', PHOTO.text().photo); $('view').setAttribute('aria-label', T.title);
+  T = TEXT[F.lang] || TEXT.en; document.documentElement.lang = F.lang === 'pt' ? 'pt-BR' : F.lang; $('sheet').dir = SPEAK.rtl(F.lang) ? 'rtl' : 'ltr'; document.title = T.title; shown = {}; $('things').innerHTML = `${icon('sofa')}<span>${T.furnish}</span>`; $('menuBtn').innerHTML = icon(F.tests ? 'wrench' : F.sound ? 'loud' : 'quiet'); $('menuBtn').setAttribute('aria-label', F.tests ? T.menu : T.sound); $('pauseBtn').innerHTML = icon('pause'); $('pauseBtn').setAttribute('aria-label', { ru: 'Пауза', es: 'Pausa', pt: 'Pausa' }[F.lang] || 'Pause'); $('photoBtn').innerHTML = icon('camera'); $('photoBtn').setAttribute('aria-label', PHOTO.text().photo); $('view').setAttribute('aria-label', T.title);
   if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
 }

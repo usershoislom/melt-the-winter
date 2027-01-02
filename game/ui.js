@@ -2,7 +2,6 @@
 const $ = id => document.getElementById(id), ACT = {};
 // The Android app goes to Google Play without purchases: every island is free there, nothing speaks of payment or testing, and its name is Melt It.
 const STORE = window.MeltShell?.place === 'android';
-const LANGS = { en: ['English', 'en-US'], es: ['Español', 'es-US'], fr: ['Français', 'fr-FR'], pt: ['Português', 'pt-BR'], ru: ['Русский', 'ru-RU'] };
 // English comes first. A device set to another language we have gets one question about it, and the choice stays in the settings.
 const native = (navigator.languages || [navigator.language || 'en']).map(l => l.slice(0, 2).toLowerCase()).find(l => LANGS[l]) || 'en';
 let S, T, asking = false;
@@ -79,7 +78,8 @@ function hud() {
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
 }
 function labels() {
-  const t = TEXT[S.lang]; const f = FAMILY[S.lang], s = NAMES[S.lang]; T = { ...t, ...(STORE ? { title: 'Melt It' } : {}), ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = S.lang; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
+  // A language whose words are still on their way is English until they come.
+  const l = SPEAK.has(S.lang) ? S.lang : 'en', t = TEXT[l], f = FAMILY[l], s = NAMES[l]; for (const id of ['sheet', 'toast']) $(id).dir = SPEAK.rtl(l) ? 'rtl' : 'ltr'; T = { ...t, ...(STORE ? { title: 'Melt It' } : {}), ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = l === 'uz' ? 'uz-Latn' : l; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
   for (const [id, i, name, cap] of [['pauseBtn', 'pause', T.pause, T.pause], ['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
   $('miniMap').setAttribute('aria-label', T.map); drawMini.open = undefined;
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();
@@ -172,13 +172,13 @@ function map(which = mapView) {
 const isPet = k => 'pet.' + k in MODEL_HEAD;
 const SKILLSIGN = { add10: '3 + 2', add20: '8 + 7', sub20: '15 − 6', add100: '34 + 25', sub100: '72 − 38', groups: '3 × 4', times: '7 × 8', divide: '12 ÷ 3', chain: '9 + 4 − 5', compare: '5 &lt; 8', row: '2 4 6 ?', letter: 'A B C', scales: '● = 3' };
 const BOOK = {
-  friends: () => { const all = ISLES.flatMap((w, i) => [...w.loot.filter(l => isPet(l[0])).map(l => [l[0], 'pet.' + l[0], T.pets[l[0]], i]), ...(i % 3 ? [] : [['g' + w.w, 'guest.' + w.w, T.guests[w.w], i]]), [w.build + i, w.looks[w.build], TEXT[S.lang].on[w.w].tabs?.[w.build] || TEXT[S.lang].tabs[w.build], i]]); return `<div class="count">${icon('heart')}${all.filter(a => S.met.includes(a[0])).length} / ${all.length}</div><div class="stickers">${all.filter(a => a[3] <= S.open || a[3] === S.isle).map(([id, look, name]) => { const on = S.met.includes(id); return `<div class="${on ? 'on' : ''}">${pic(look, on ? '' : 'dark')}<b>${on ? name : '?'}</b></div>`; }).join('')}</div>`; },
+  friends: () => { const all = ISLES.flatMap((w, i) => [...w.loot.filter(l => isPet(l[0])).map(l => [l[0], 'pet.' + l[0], T.pets[l[0]], i]), ...(i % 3 ? [] : [['g' + w.w, 'guest.' + w.w, T.guests[w.w], i]]), [w.build + i, w.looks[w.build], (TEXT[S.lang] || TEXT.en).on[w.w].tabs?.[w.build] || (TEXT[S.lang] || TEXT.en).tabs[w.build], i]]); return `<div class="count">${icon('heart')}${all.filter(a => S.met.includes(a[0])).length} / ${all.length}</div><div class="stickers">${all.filter(a => a[3] <= S.open || a[3] === S.isle).map(([id, look, name]) => { const on = S.met.includes(id); return `<div class="${on ? 'on' : ''}">${pic(look, on ? '' : 'dark')}<b>${on ? name : '?'}</b></div>`; }).join('')}</div>`; },
   treasures: () => `<div class="count">${pic('gift', 'mini')}${FINDS.filter(k => S.finds[k]).length} / ${FINDS.length} ${icon('arrow')}+${SETPRIZE}${icon('coin')}</div><div class="stickers">${FINDS.map(k => `<div class="${S.finds[k] ? 'on' : ''}">${pic('find.' + k, S.finds[k] ? '' : 'dark')}${S.finds[k] > 1 ? `<u>${S.finds[k]}</u>` : ''}<b>${S.finds[k] ? T.finds[k] : '?'}</b></div>`).join('')}</div>`,
   skillStars: () => [...new Set([...planOf(S.isle), ...SKILLS.filter(k => S.sk[k]?.solved)])].map(k => `<div class="line"><span class="badge" role="img" aria-label="${T.skills[k]}">${SKILLSIGN[k] || { ...LOGICSIGN, shadow: pic('pet.bunny', 'dark mini') }[k]}</span><b></b>${little(S.sk[k]?.done ? 8 : S.sk[k]?.planks || 0)}</div>`).join('') + (S.reward ? `<p class="prize" style="margin-top:14px">${icon('gift')}${esc(S.reward)}</p>` : ''),
   cup: () => board()
 };
 let page = 'friends';
-function album(which = page) { page = which; sheet(`<nav class="tabs" style="margin-right:56px">${Object.entries({ friends: 'heart', treasures: 'gift', skillStars: 'star', cup: 'cup' }).map(([k, i]) => `<button data-act="book" data-k="${k}" aria-pressed="${k === page}" aria-label="${T[k]}">${icon(i)}</button>`).join('')}</nav>${BOOK[page]()}`, 'wide'); $('sheet').setAttribute('aria-label', T.album); }
+function album(which = page) { page = which; sheet(`<nav class="tabs" style="margin-inline-end:56px">${Object.entries({ friends: 'heart', treasures: 'gift', skillStars: 'star', cup: 'cup' }).map(([k, i]) => `<button data-act="book" data-k="${k}" aria-pressed="${k === page}" aria-label="${T[k]}">${icon(i)}</button>`).join('')}</nav>${BOOK[page]()}`, 'wide'); $('sheet').setAttribute('aria-label', T.album); }
 function menu() { sheet(`<div class="menu"><button data-act="mute" aria-pressed="${F.sound}" aria-label="${F.sound ? T.soundOn : T.soundOff}">${icon(F.sound ? 'loud' : 'quiet')}</button><button data-act="pause" aria-label="${T.pause}">${icon('pause')}</button><button data-act="heroPage" aria-label="${T.change}">${pic('face.' + S.hero)}<span>${T.change}</span></button><button data-act="grown">${icon('people')}${T.grown}</button></div><h4>${icon('globe')}</h4>${tongues()}`); $('sheet').setAttribute('aria-label', T.menu); }
 function evening() {
   bedtime = true; save(); const own = S.own.filter(g => g.last !== dayKey());
