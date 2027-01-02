@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
             v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Melt the winter");
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Melt It");
             Uri at = null;
             try {
                 at = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);

@@ -3,7 +3,7 @@
 Plain scripts, no build step. Open `index.html` from any web server or a WebView.
 
 - Works offline: no outside addresses, three.js 0.188 and the font are in this folder.
-- Load order: link.js, load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, text-help.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, offer.js, family.js, welcome.js, help.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
+- Load order: link.js, load.js (in the head), three.global.js, unpack.js, models.js, art.js, moves.js, gait.js, props.js, isles.js, icons.js, text.js, text-es.js, text-fr.js, text-pt.js, text-family.js, text-names.js, text-parent.js, text-help.js, text-privacy.js, sounds.js, takes.js, sound.js, math.js, ui.js, quiz.js, offer.js, family.js, welcome.js, help.js, land.js, world.js, life.js, play.js, sea.js, game.js; styles: font.css.
 - How it gets to the child (since 1.9). `load.js` runs first and fetches only what the first picture needs: the figures of the child's world and hero; the bar under the snowflake shows how far it is. The rest comes one file after another while the child plays. `build.py` puts the code of each page into one file, packs everything with gzip by itself (some connections do not pack), gives files names that change with their contents (folder `f/`) and writes `load.js` into the page. `shell/web/sw.js` keeps what comes and, when the game says that nothing is needed at once any more, saves the rest for playing without the internet. A first visit needs about 0.6 MB, everything together is 3.5 MB (was 17 MB).
 - Figures are in packs, `models/*.bin`: `core` always, `world0` to `world3` what a world shows at once, `goods0` to `goods3` its better tools, animals and buildings, `heroes`, `extra` (shop, finds, helpers), `home`. `MODELS(name)` may be called at any time: a figure whose pack is still on its way is empty and fills in by itself. Pictures of figures wait for the pack. `MODELS.with([packs])` waits, `unveil()` in `game.js` keeps the loading sign until the world is there.
 - `three.global.js` holds only the parts of three.js that the game uses. After using something new of `THREE`: `cd libs && npm install && node build.mjs`. The same `npm install` lets `build.py` shorten the code; without it the build works too, a little bigger.
@@ -24,6 +24,9 @@ Plain scripts, no build step. Open `index.html` from any web server or a WebView
 - The first island is small (`r: 23`, four parts) and its shop costs less (`CHEAP`, `deal()` in `isles.js`).
 - Every island has its own ground (`ground` in `isles.js`), far from the colour of the snow, leaves, sand or dust on it and from the islands next to it. `lay: 3` in a save marks the smaller first island (`smaller()` in `game.js`).
 - Shut islands lie under the weather of their world, on the sea (`weather` in `sea.js`) and on the map (`storm`); a little of their ground shows through.
+
+- In the Android app `STORE` (`ui.js`) is true: it goes to Google Play free and without purchases, so every island is free, the buttons for testing are hidden and the name is Melt It.
+- The privacy policy is `text-privacy.js`, five languages. `family.js` shows it in the settings of the grown-ups, `build.py` makes the page `/privacy/` of the site from it. It says that nothing is collected, which is true only while `SERVER` in `link.js` is empty; `build.py` refuses to build otherwise.
 
 ## What the app wrappers rely on (keep when changing the game)
 

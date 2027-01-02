@@ -1,5 +1,7 @@
 // What the child sees around the game: portraits, signs, shop, map, album. Almost no words; they stay in the labels for screen readers.
 const $ = id => document.getElementById(id), ACT = {};
+// The Android app goes to Google Play without purchases: every island is free there, nothing speaks of payment or testing, and its name is Melt It.
+const STORE = window.MeltShell?.place === 'android';
 const LANGS = { en: ['English', 'en-US'], es: ['Español', 'es-US'], fr: ['Français', 'fr-FR'], pt: ['Português', 'pt-BR'], ru: ['Русский', 'ru-RU'] };
 // English comes first. A device set to another language we have gets one question about it, and the choice stays in the settings.
 const native = (navigator.languages || [navigator.language || 'en']).map(l => l.slice(0, 2).toLowerCase()).find(l => LANGS[l]) || 'en';
@@ -77,7 +79,7 @@ function hud() {
   set('shop', S.tut >= 3, v => { $('shopBtn').hidden = !v; $('mapBtn').style.visibility = $('photoBtn').style.visibility = $('bookBtn').style.visibility = v ? '' : 'hidden'; });
 }
 function labels() {
-  const t = TEXT[S.lang]; const f = FAMILY[S.lang], s = NAMES[S.lang]; T = { ...t, ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = S.lang; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
+  const t = TEXT[S.lang]; const f = FAMILY[S.lang], s = NAMES[S.lang]; T = { ...t, ...(STORE ? { title: 'Melt It' } : {}), ...t.on[W.w], ...f, ...s, mates: { ...f.mates, ...s.mates }, parts: { ...f.parts, ...s.parts }, wears: { ...f.wears, ...s.wears }, pets: { ...t.pets, ...f.newPets }, free: k => f.freed(T.pets[k]) }; document.documentElement.lang = S.lang; document.title = T.title; shown = {}; $('ring').setAttribute('stroke', W.fill);
   for (const [id, i, name, cap] of [['pauseBtn', 'pause', T.pause, T.pause], ['mapBtn', 'world', T.map, T.cap.map], ['bookBtn', 'album', T.album, T.cap.book], ['menuBtn', 'gear', T.menu, T.cap.menu], ['photoBtn', 'camera', PHOTO.text().photo, PHOTO.text().photo], ['shopBtn', 'shop', T.shop, T.cap.shop]]) { $(id).innerHTML = icon(i) + `<small>${cap}</small>`; $(id).setAttribute('aria-label', name); }
   $('miniMap').setAttribute('aria-label', T.map); drawMini.open = undefined;
   $('view').setAttribute('aria-label', T.title); if (!$('purse').querySelector('.i')) $('purse').insertAdjacentHTML('afterbegin', icon('coin')); hud();

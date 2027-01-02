@@ -55,6 +55,8 @@ def game_files():
     # Nobody is asked for data before the notice says who asks (shell/web/owner.js).
     if SERVER and (not HOST or re.search(r": ''", (SHELL / 'web/owner.js').read_text('utf-8'))):
         problems.append('link.js has a SERVER, but its address is not https or shell/web/owner.js does not name the owner yet')
+    if SERVER:
+        problems.append('link.js has a SERVER, but game/text-privacy.js says that nothing is collected: write the policy anew, then take this check away')
     if SERVER and SERVER != DESK:
         problems.append('game/link.js and admin/address.js name different servers')
     if problems:
@@ -122,6 +124,19 @@ def lay(target, out, pages, head, keep=None):
         (target / name).write_text(page, 'utf-8', newline='\n')
 
 
+def privacy():
+    """The page /privacy/ for Google Play and for parents: plain HTML without any script, made from the text that the game shows."""
+    text = (GAME / 'text-privacy.js').read_text('utf-8')
+    data = json.loads(text[text.index('= {') + 2:].rstrip().rstrip(';'))
+    langs = {k: v for k, v in data.items() if isinstance(v, dict)}
+    def part(head, lines):
+        items = [f'<li>{x[2:]}</li>' if x.startswith('- ') else f'<p>{x}</p>' for x in lines]
+        return f'<h2>{head}</h2>' + re.sub(r'(<li>.*</li>)', r'<ul>\1</ul>', ''.join(items))
+    nav = ' '.join(f'<a href="#{k}" lang="{k}">{v["name"]}</a>' for k, v in langs.items())
+    body = '\n'.join(f'<section id="{k}" lang="{k}"><h1>Melt It: {v["title"]}</h1><p class="since">{v["since"]}</p>{"".join(part(*p) for p in v["parts"])}<p><a href="mailto:{data["mail"]}">{data["mail"]}</a></p></section>' for k, v in langs.items())
+    return (SHELL / 'web/privacy.html').read_text('utf-8').replace('%NAV%', nav).replace('%BODY%', body)
+
+
 def main():
     files, pages = game_files()
     out, pages, version = bundle(pages)
@@ -137,6 +152,8 @@ def main():
     if SERVER:
         for n in ('help.html', 'help-page.js', 'help-text.js', 'owner.js'):
             (WEB / n).write_text((SHELL / 'web' / n).read_text('utf-8').replace('%SERVER%', HOST[0] if n == 'help.html' else SERVER), 'utf-8', newline='\n')
+    (WEB / 'privacy').mkdir()
+    (WEB / 'privacy/index.html').write_text(privacy(), 'utf-8', newline='\n')
     if '--moved' in sys.argv:
         (WEB / 'moved.js').write_text((SHELL / 'web/moved.js').read_text('utf-8').replace('%TO%', SITE), 'utf-8', newline='\n')
         for n in PAGES:

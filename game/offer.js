@@ -3,7 +3,7 @@
 // live: false while no payment service is connected. Then nothing is charged and an island opens for free, and the window says so.
 // pay: when there is a service, a function that takes the numbers of the islands and gives a promise that is kept after the payment.
 const OFFER = { price: 4.9, currency: 'USD', per: 'isle', free: [0], live: false, pay: null };
-const owned = i => OFFER.free.includes(i) || !!F?.owned?.includes(i);
+const owned = i => STORE || OFFER.free.includes(i) || !!F?.owned?.includes(i);
 // The next island, when this one is clear and the next still has to be bought; otherwise -1.
 const nextShut = () => S.isle < last() && !owned(S.isle + 1) ? S.isle + 1 : -1;
 const OFFERS = (() => {
