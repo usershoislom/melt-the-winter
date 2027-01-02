@@ -4,6 +4,7 @@ import { b64, checkPass, familyCode, hashPass, newKey, newOtp, otpStep, random, 
 import { changes, cleanHome, cleanState, dropped, further, inspect, okFix, OPS, wonIsles } from './saves.js';
 import { LANGS, mail } from './mail.js';
 import { pretend, unpretend } from './pretend.js';
+import { shop } from './shop.js';
 
 const ROLE = { viewer: 1, support: 2, owner: 3 }, DAY = 864e5, EVERY = 300;
 // How long things are kept, in days. The same numbers stand in the notice for parents.
@@ -29,6 +30,8 @@ export function server({ sql, env, now = () => Date.now() }) {
   }
   // The address of a visitor is never kept: only a mark that changes every day.
   const who = async q => (await sha((q.headers.get('x-forwarded-for') || '').split(',')[0].trim() + new Date(now()).toISOString().slice(0, 10) + (env.SALT || ''))).slice(0, 16);
+
+  const store = shop({ sql, env, now, stop, text, brake, who, log, say });
 
   async function config() { const c = { collect: true, every: EVERY, notice: null }; for (const r of await sql`select k, v from melt.config`) c[r.k] = r.v; return c; }
 
@@ -295,6 +298,7 @@ export function server({ sql, env, now = () => Date.now() }) {
     staffAdd: [3, async (me, b) => { const login = loginOk(b.login), role = oneOf(b.role, ['owner', 'support', 'viewer']) || stop(400, 'role'), pass = newKey().slice(0, 20), otp = newOtp(), [r] = await sql`insert into melt.staff (login, pass, otp, role) values (${login}, ${await hashPass(pass)}, ${otp}, ${role}) on conflict (login) do nothing returning id`; if (!r) stop(409, 'taken'); await log(me.login, 'staffAdd', '', { login, role }); return { login, pass, otp }; }],
     staffSet: [3, async (me, b) => { const id = whole(b.id); if (id === Number(me.id)) stop(400, 'self'); const [s] = await sql`update melt.staff set off = ${!!b.off}, role = ${oneOf(b.role, ['owner', 'support', 'viewer']) || stop(400, 'role')} where id = ${id} returning login`; if (b.off) await sql`delete from melt.session where staff = ${id}`; await log(me.login, 'staffSet', '', { login: s?.login, role: b.role, off: !!b.off }); return {}; }]
   };
+  Object.assign(game, store.game); Object.assign(admin, store.admin);
   async function ours(tx, me, f, t, mailed = true) { const [k] = await tx`insert into melt.ticket (family, about, status, answered_at) values (${f.id}, 'other', 'answered', now()) returning id`; await tx`insert into melt.letter (ticket, from_us, by, text) values (${k.id}, true, ${me.login}, ${t})`; if (mailed) await post(f, 'answer', { code: f.code, text: t }); return Number(k.id); }
 
   const door = {
@@ -319,13 +323,14 @@ export function server({ sql, env, now = () => Date.now() }) {
   async function chores() {
     const list = await sql`update melt.outbox set tries = tries + 1, due = now() + (tries + 1) * (tries + 1) * interval '1 minute' where id in (select id from melt.outbox where sent_at is null and due <= now() and tries < 8 order by due limit 10 for update skip locked) returning *`;
     for (const m of list) try { if (await send(m)) await sql`update melt.outbox set sent_at = now(), body = '', to_ = '' where id = ${m.id}`; else await sql`update melt.outbox set tries = tries - 1, error = 'not connected' where id = ${m.id}`; } catch (e) { await sql`update melt.outbox set error = ${String(e.message).slice(0, 200)} where id = ${m.id}`; }
+    await store.tick().catch(e => console.error('shop', e.message));
     // Once a day: what has been kept long enough goes.
     const [mine] = await sql`insert into melt.brake as b (k, n, till) values ('daily', 1, now() + interval '1 day') on conflict (k) do update set till = excluded.till where b.till < now() returning k`; if (mine) await sweep();
   }
   async function sweep() {
     const d = n => sql`now() - ${n} * interval '1 day'`;
     await sql`delete from melt.family where consent = 'asked' and asked_at < ${d(KEEP.asked)}`; await sql`delete from melt.family where seen_at < ${d(KEEP.quiet)}`; await sql`delete from melt.child where gone_at < ${d(KEEP.gone)}`; await sql`delete from melt.crash where at < ${d(KEEP.crash)}`; await sql`delete from melt.event where at < ${d(KEEP.event)}`; await sql`delete from melt.day where d < ${d(KEEP.event)}`; await sql`delete from melt.task where d < ${d(KEEP.event)}`;
-    await sql`delete from melt.ticket where status = 'closed' and last_at < ${d(KEEP.event)}`; await sql`delete from melt.audit where at < ${d(KEEP.audit)}`; await sql`delete from melt.token where till < now()`; await sql`delete from melt.brake where till < now() and k <> 'daily'`; await sql`delete from melt.outbox where coalesce(sent_at, due) < ${d(7)}`; await sql`delete from melt.fix where state = 'wait' and made_at < ${d(90)}`;
+    await sql`delete from melt.ticket where status = 'closed' and last_at < ${d(KEEP.event)}`; await sql`delete from melt.audit where at < ${d(KEEP.audit)}`; await sql`delete from melt.token where till < now()`; await sql`delete from melt.brake where till < now() and k <> 'daily'`; await sql`delete from melt.outbox where coalesce(sent_at, due) < ${d(7)}`; await sql`delete from melt.fix where state = 'wait' and made_at < ${d(90)}`; await store.sweep();
   }
 
   // What waits goes out after every answer, on Supabase without holding the answer up. The health address does it too, for a clock that calls it.

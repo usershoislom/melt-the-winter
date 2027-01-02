@@ -7,7 +7,7 @@ const env: Record<string, unknown> = {
   SITE: 'https://playmeltit.com', ADMIN: 'https://playmeltit.com/admin/',
   ORIGINS: 'https://playmeltit.com,https://usershoislom.github.io,https://appassets.androidplatform.net', SALT: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 };
-for (const k of ['SITE', 'ADMIN', 'ORIGINS', 'SALT', 'SETUP_KEY', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT', 'RESEND_KEY', 'MAIL_FROM']) env[k] = Deno.env.get(k) || env[k] || '';
+for (const k of ['SITE', 'ADMIN', 'ORIGINS', 'SALT', 'SETUP_KEY', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT', 'RESEND_KEY', 'MAIL_FROM', 'PLAY_KEY']) env[k] = Deno.env.get(k) || env[k] || '';
 // @ts-ignore: known only to Supabase
 env.later = (p: Promise<unknown>) => EdgeRuntime.waitUntil(p);
 const { handle } = server({ sql, env });

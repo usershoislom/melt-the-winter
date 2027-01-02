@@ -173,6 +173,22 @@ create index if not exists token_family on melt.token (family);
 create index if not exists outbox_family on melt.outbox (family);
 create index if not exists session_staff on melt.session (staff);
 
+-- The shop of islands. Every saved version stays: the newest counts, an older one can be brought back.
+create table if not exists melt.shop (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(), by text not null, note text not null default '', v jsonb not null
+);
+-- The products in Google Play: what should stand there and what does.
+create table if not exists melt.play (
+  sku text primary key, want jsonb not null, done jsonb, at timestamptz, by text not null default '', error text not null default '', tries int not null default 0, due timestamptz not null default now()
+);
+-- Gift codes. A use keeps only a mark of a random word, never who used it.
+create table if not exists melt.gift (
+  id bigint generated always as identity primary key,
+  code text not null unique, what jsonb not null, uses int not null default 1, till timestamptz, note text not null default '', by text not null, at timestamptz not null default now(), off boolean not null default false
+);
+create table if not exists melt.gift_use (gift bigint not null references melt.gift on delete cascade, mark text not null, at timestamptz not null default now(), primary key (gift, mark));
+
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname = 'melt' loop execute format('alter table melt.%I enable row level security', t); end loop;
 end $$;
